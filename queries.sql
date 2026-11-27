@@ -113,3 +113,6 @@ WHERE sid = $1;
 SELECT *
 FROM paths_joined
 WHERE pid = sqlc.arg(path_id);
+
+-- name: RefreshEdgeAgg :exec
+REFRESH MATERIALIZED VIEW edge_agg;

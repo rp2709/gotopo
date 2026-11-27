@@ -176,7 +176,8 @@ func doGenerateViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConfi
 			return err
 		}
 	}
-	return nil
+	err = queries.RefreshEdgeAgg(ctx)
+	return err
 }
 
 func doCreateWorkAreas(db gotopo.DatabaseConfig, _ viewshedsConfigT, args []string) error {

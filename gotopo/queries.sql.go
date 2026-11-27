@@ -391,6 +391,15 @@ type InsertWorkAreasParams struct {
 	Shape *geom.Polygon
 }
 
+const refreshEdgeAgg = `-- name: RefreshEdgeAgg :exec
+REFRESH MATERIALIZED VIEW edge_agg
+`
+
+func (q *Queries) RefreshEdgeAgg(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, refreshEdgeAgg)
+	return err
+}
+
 const samplePointsExtent = `-- name: SamplePointsExtent :one
 SELECT extent FROM sample_point_extent
 `
