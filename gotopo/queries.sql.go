@@ -20,11 +20,13 @@ type AddEdgesToPathParams struct {
 }
 
 const addPath = `-- name: AddPath :one
-INSERT INTO paths DEFAULT VALUES RETURNING pid
+INSERT INTO paths(departure_time)
+VALUES($1)
+RETURNING pid
 `
 
-func (q *Queries) AddPath(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, addPath)
+func (q *Queries) AddPath(ctx context.Context, departureTime pgtype.Timestamp) (int32, error) {
+	row := q.db.QueryRow(ctx, addPath, departureTime)
 	var pid int32
 	err := row.Scan(&pid)
 	return pid, err
@@ -193,7 +195,7 @@ func (q *Queries) GetNextWorkArea(ctx context.Context, arg GetNextWorkAreaParams
 }
 
 const getPath = `-- name: GetPath :many
-SELECT pid, edge_id, start_vid, neighbour_id, length, shape, road_type, surface_type, viewsheds
+SELECT pid, creation_time, departure_time, edge_id, start_vid, neighbour_id, length, shape, road_type, surface_type, viewsheds
 FROM paths_joined
 WHERE pid = $1
 `
@@ -209,6 +211,8 @@ func (q *Queries) GetPath(ctx context.Context, pathID int32) ([]PathsJoined, err
 		var i PathsJoined
 		if err := rows.Scan(
 			&i.Pid,
+			&i.CreationTime,
+			&i.DepartureTime,
 			&i.EdgeID,
 			&i.StartVid,
 			&i.NeighbourID,

@@ -95,7 +95,9 @@ ORDER BY location <-> sqlc.arg(point)::geometry
 LIMIT 1;
 
 -- name: AddPath :one
-INSERT INTO paths DEFAULT VALUES RETURNING pid;
+INSERT INTO paths(departure_time)
+VALUES($1)
+RETURNING pid;
 
 -- name: AddEdgesToPath :copyfrom
 INSERT INTO paths_edges(pid, eid,seq)

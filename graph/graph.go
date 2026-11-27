@@ -1,6 +1,8 @@
 package graph
 
 import (
+	"time"
+
 	"github.com/rp2709/gotopo/gotopo"
 )
 
@@ -35,12 +37,14 @@ func FromRows(rows []gotopo.GetGraphWithinRow) Graph {
 }
 
 type existingPath struct {
-	path Path
-	id   int32
+	path          Path
+	id            int32
+	departureTime time.Time
 }
 
 func newExistingPath(rows []gotopo.PathsJoined) (p existingPath) {
 	p.id = rows[0].Pid
+	p.departureTime = rows[0].DepartureTime.Time
 	for _, row := range rows {
 		p.path = append(p.path, gotopo.EdgeAgg{
 			EdgeID:      row.EdgeID,

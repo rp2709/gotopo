@@ -1,8 +1,6 @@
 package graph
 
 import (
-	"time"
-
 	"github.com/rp2709/gotopo/utils"
 	"github.com/twpayne/go-gpx"
 )
@@ -22,14 +20,14 @@ func (p existingPath) toGpx() gpx.GPX {
 			{
 				Lat:  slat,
 				Lon:  slon,
-				Time: time.Now(),
+				Time: p.departureTime,
 				Name: "start",
 				Cmt:  "start point of path",
 			},
 			{
 				Lat:  elat,
 				Lon:  elon,
-				Time: time.Now().Add(p.path.Duration()),
+				Time: p.departureTime.Add(p.path.Duration()),
 				Name: "start",
 				Cmt:  "start point of path",
 			},
@@ -44,7 +42,7 @@ func (p existingPath) toGpx() gpx.GPX {
 			},
 		},
 	}
-	t := time.Now()
+	t := p.departureTime
 	for _, e := range p.path {
 		t = t.Add(DefaultEdgeDuration(e))
 		trackPoints := make([]*gpx.WptType, 0, e.Shape.NumCoords())

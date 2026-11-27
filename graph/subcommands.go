@@ -8,16 +8,18 @@ import (
 	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/rp2709/gotopo/gotopo"
 	"github.com/twpayne/go-geom"
 )
 
 func doCreate(db gotopo.DatabaseConfig, args []string) error {
 	pathFlagset := flag.NewFlagSet("path create", flag.ExitOnError)
-	startX := pathFlagset.Float64("startX", 2540426.90, "start X coordinate")
-	startY := pathFlagset.Float64("startY", 1187322.16, "start Y coordinate")
-	endX := pathFlagset.Float64("endX", 2539815.1, "end X coordinate")
-	endY := pathFlagset.Float64("endY", 1198109.3, "end Y coordinate")
+	startX := pathFlagset.Float64("start-x", 2540426.90, "start X coordinate")
+	startY := pathFlagset.Float64("start-y", 1187322.16, "start Y coordinate")
+	endX := pathFlagset.Float64("end-x", 2539815.1, "end X coordinate")
+	endY := pathFlagset.Float64("end-y", 1198109.3, "end Y coordinate")
+	departureTimeStr := pathFlagset.String("departure-time", "2026-11-27 14:00:00", "departure time in DateTime format (year-month-day hh:mm:ss)")
 
 	distanceWeight := pathFlagset.Float64("distance-weight", 0.2, "distance weight")
 	roadTypeWeight := pathFlagset.Float64("road-type-weight", 0.2, "road type weight")
@@ -26,6 +28,11 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 	surfaceWeight := pathFlagset.Float64("surface-weight", 0.2, "surface weight")
 
 	err := pathFlagset.Parse(args)
+	if err != nil {
+		return err
+	}
+
+	departureTime, err := time.Parse(time.DateTime, *departureTimeStr)
 	if err != nil {
 		return err
 	}
@@ -112,13 +119,18 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 
 	g := FromRows(rows)
 	slog.Info("starting to compute shortest path")
-	path, err := ShortestPath(g, startVertex, endVertex, time.Now(), metrics, DefaultEdgeDuration)
+	path, err := ShortestPath(g, startVertex, endVertex, departureTime, metrics, DefaultEdgeDuration)
 	if err != nil {
 		return err
 	}
 
 	slog.Info("shortest path found", "length", len(path))
-	pathId, err := queries.AddPath(ctx)
+	pathId, err := queries.AddPath(ctx, pgtype.Timestamp{
+		Time:             departureTime,
+		InfinityModifier: 0,
+		Valid:            true,
+	})
+
 	if err != nil {
 		return err
 	}
@@ -134,23 +146,7 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 
 	_, err = queries.AddEdgesToPath(ctx, pathEdges)
 
-	println("added path with id", pathId)
-
-	gpx := existingPath{
-		path: path,
-		id:   pathId,
-	}.toGpx()
-	file, err := os.Create("trace.gpx")
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	err = gpx.WriteIndent(file, "", "  ")
-	if err != nil {
-		return err
-	}
-
+	slog.Info("Saved new path", "id", pathId)
 	return err
 }
 
@@ -176,7 +172,7 @@ func doStats(db gotopo.DatabaseConfig, args []string) error {
 	}
 	path1 := newExistingPath(rows)
 
-	stats1 := NewStats(path1.path, time.Now())
+	stats1 := NewStats(path1.path, path1.departureTime)
 	txt, err := json.MarshalIndent(stats1, "", "  ")
 	if err != nil {
 		return err
@@ -193,7 +189,7 @@ func doStats(db gotopo.DatabaseConfig, args []string) error {
 	}
 	path2 := newExistingPath(rows)
 
-	stats2 := NewStats(path2.path, time.Now())
+	stats2 := NewStats(path2.path, path2.departureTime)
 	txt, err = json.MarshalIndent(stats2, "", "  ")
 	if err != nil {
 		return err

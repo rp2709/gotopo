@@ -30,7 +30,9 @@ type EdgeAgg struct {
 }
 
 type Path struct {
-	Pid int32
+	Pid           int32
+	CreationTime  pgtype.Timestamp
+	DepartureTime pgtype.Timestamp
 }
 
 type PathsEdge struct {
@@ -40,15 +42,17 @@ type PathsEdge struct {
 }
 
 type PathsJoined struct {
-	Pid         int32
-	EdgeID      int32
-	StartVid    int32
-	NeighbourID int32
-	Length      float64
-	Shape       *geom.LineString
-	RoadType    schema.ObjectType
-	SurfaceType schema.SurfaceType
-	Viewsheds   []pgtype.Bits
+	Pid           int32
+	CreationTime  pgtype.Timestamp
+	DepartureTime pgtype.Timestamp
+	EdgeID        int32
+	StartVid      int32
+	NeighbourID   int32
+	Length        float64
+	Shape         *geom.LineString
+	RoadType      schema.ObjectType
+	SurfaceType   schema.SurfaceType
+	Viewsheds     []pgtype.Bits
 }
 
 type SamplePoint struct {
