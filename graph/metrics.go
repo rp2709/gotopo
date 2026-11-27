@@ -145,6 +145,9 @@ func (metrics Metrics) Balance() {
 	for _, m := range metrics {
 		sumOfWeight += m.weight
 	}
+	if sumOfWeight == 0.0 {
+		return
+	}
 	adjustment := 1.0 / sumOfWeight
 	for i := range metrics {
 		metrics[i].weight *= adjustment
