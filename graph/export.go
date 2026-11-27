@@ -1,6 +1,9 @@
 package graph
 
 import (
+	"math"
+	"time"
+
 	"github.com/rp2709/gotopo/utils"
 	"github.com/twpayne/go-gpx"
 )
@@ -20,6 +23,7 @@ func (p existingPath) toGpx() gpx.GPX {
 			{
 				Lat:  slat,
 				Lon:  slon,
+				Ele:  p.path[0].Shape.FlatCoords()[2],
 				Time: p.departureTime,
 				Name: "start",
 				Cmt:  "start point of path",
@@ -27,9 +31,10 @@ func (p existingPath) toGpx() gpx.GPX {
 			{
 				Lat:  elat,
 				Lon:  elon,
+				Ele:  endshp.FlatCoords()[(endshp.NumCoords()-1)*endshp.Stride()+2],
 				Time: p.departureTime.Add(p.path.Duration()),
-				Name: "start",
-				Cmt:  "start point of path",
+				Name: "end",
+				Cmt:  "end point of path",
 			},
 		},
 		Trk: []*gpx.TrkType{
@@ -44,15 +49,35 @@ func (p existingPath) toGpx() gpx.GPX {
 	}
 	t := p.departureTime
 	for _, e := range p.path {
-		t = t.Add(DefaultEdgeDuration(e))
+		startTime := t
+		duration := DefaultEdgeDuration(e)
+		endTime := startTime.Add(duration)
+		coords := e.Shape.Coords()
+		distances := make([]float64, len(coords))
+		totalDistance := 0.0
+		for i := 1; i < len(coords); i++ {
+			dx := coords[i].X() - coords[i-1].X()
+			dy := coords[i].Y() - coords[i-1].Y()
+			totalDistance += math.Hypot(dx, dy)
+			distances[i] = totalDistance
+		}
 		trackPoints := make([]*gpx.WptType, 0, e.Shape.NumCoords())
-		for i, point := range e.Shape.Coords() {
+		for i, point := range coords {
 			plat, plon := utils.ToWGS84(point.X(), point.Y())
+			pointTime := startTime
+			if totalDistance > 0 {
+				pointTime = startTime.Add(time.Duration(float64(duration) * distances[i] / totalDistance))
+				if i == len(coords)-1 {
+					pointTime = endTime
+				}
+			} else if i == len(coords)-1 {
+				pointTime = endTime
+			}
 			trackPoints = append(trackPoints, &gpx.WptType{
 				Lat:  plat,
 				Lon:  plon,
 				Ele:  e.Shape.FlatCoords()[i*e.Shape.Stride()+2],
-				Time: t,
+				Time: pointTime,
 				Name: "waypoint",
 				Cmt:  "just a waypoint",
 			})
@@ -60,6 +85,7 @@ func (p existingPath) toGpx() gpx.GPX {
 		trace.Trk[0].TrkSeg = append(trace.Trk[0].TrkSeg, &gpx.TrkSegType{
 			TrkPt: trackPoints,
 		})
+		t = endTime
 	}
 	return trace
 }

@@ -29,7 +29,7 @@ func (p Path) Climb() float64 {
 		}
 	}
 
-	return sumOfGains / float64(len(p))
+	return sumOfGains
 }
 
 func (p Path) SunExposure(departureTime time.Time) time.Duration {
@@ -38,7 +38,8 @@ func (p Path) SunExposure(departureTime time.Time) time.Duration {
 	for _, edge := range p {
 		travelTime := DefaultEdgeDuration(edge)
 		exposition := sunExposureMetric(edge, t)
-		timeInTheSun += time.Duration(travelTime.Seconds()*exposition) * time.Second
+		timeInTheSun += time.Duration(float64(travelTime) * exposition)
+		t = t.Add(travelTime)
 	}
 	return timeInTheSun
 }
@@ -70,6 +71,6 @@ func NewStats(p Path, t time.Time) Stats {
 func Comparison(s1 Stats, s2 Stats) {
 	fmt.Printf("Relative difference of length: %f\n", (s2.Length-s1.Length)/s1.Length*100)
 	fmt.Printf("Relative difference of climb: %f\n", (s2.Climb-s1.Climb)/s1.Climb*100)
-	fmt.Printf("Relative difference of sun exposure: %f\n", (s2.SunExposure.Seconds()-s1.SunExposure.Seconds())/s1.Duration.Seconds()*100)
+	fmt.Printf("Relative difference of sun exposure: %f\n", (s2.SunExposure.Seconds()-s1.SunExposure.Seconds())/s1.SunExposure.Seconds()*100)
 	fmt.Printf("Relative difference of duration: %f\n", (s2.Duration.Seconds()-s1.Duration.Seconds())/s1.Duration.Seconds()*100)
 }

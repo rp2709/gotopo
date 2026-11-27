@@ -183,7 +183,7 @@ func doStats(db gotopo.DatabaseConfig, args []string) error {
 		return nil
 	}
 
-	rows, err = queries.GetPath(ctx, int32(*firstPathId))
+	rows, err = queries.GetPath(ctx, int32(*secondPathId))
 	if err != nil {
 		return err
 	}

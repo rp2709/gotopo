@@ -39,14 +39,16 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 		return invalid, invalid
 	}
 
-	if point.SRID() == _SRIDLV95 {
-		lat, lon := utils.ToWGS84(point.X(), point.Y())
-		point = *geom.NewPoint(geom.XY).SetSRID(_SRIDWGS84).MustSetCoords(geom.Coord{lat, lon})
+	coords := point.Coords()
+	longitude := coords[0]
+	latitude := coords[1]
+	height := 0.0
+	if len(coords) > 2 {
+		height = coords[2]
 	}
-
-	longitude := point.X()
-	latitude := point.Y()
-	height := point.Z()
+	if point.SRID() == _SRIDLV95 {
+		latitude, longitude = utils.ToWGS84(longitude, latitude)
+	}
 	if !finite(longitude) || !finite(latitude) || !finite(height) ||
 		longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90 {
 		return invalid, invalid

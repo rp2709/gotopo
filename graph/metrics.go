@@ -53,6 +53,11 @@ func sunExposureMetric(e gotopo.EdgeAgg, t time.Time) float64 {
 	centerCoord := e.Shape.Coord(e.Shape.NumCoords() / 2)
 	edgeCenter := geom.NewPoint(geom.XY).SetSRID(e.Shape.SRID()).MustSetCoords(geom.Coord{centerCoord.X(), centerCoord.Y()})
 	azimuth, altitude := sg2.SunPosition(*edgeCenter, t)
+	if math.IsNaN(altitude) || altitude <= 0 {
+		return 0
+	}
+	azimuth = azimuth * math.Pi / 180
+	zenith := math.Pi/2 - altitude*math.Pi/180
 	packingMethod := viewsheds_generation.DefaultEvenPackingMethod
 
 	score := 0.0
@@ -61,8 +66,12 @@ func sunExposureMetric(e gotopo.EdgeAgg, t time.Time) float64 {
 		if !vs.Valid {
 			continue
 		}
+		obstruction := packingMethod.Interpolate(vs, azimuth, zenith)
+		if math.IsNaN(obstruction) || math.IsInf(obstruction, 0) {
+			continue
+		}
 		validNb++
-		score += 1.0 - packingMethod.Interpolate(vs, azimuth, altitude)
+		score += 1.0 - obstruction
 	}
 
 	if validNb == 0 {
