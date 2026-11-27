@@ -1,6 +1,9 @@
 package graph
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // Length in meters of the whole path
 func (p Path) Length() float64 {
@@ -46,4 +49,27 @@ func (p Path) Duration() time.Duration {
 		d += DefaultEdgeDuration(edge)
 	}
 	return d
+}
+
+type Stats struct {
+	Length      float64
+	Climb       float64
+	SunExposure time.Duration
+	Duration    time.Duration
+}
+
+func NewStats(p Path, t time.Time) Stats {
+	return Stats{
+		Length:      p.Length(),
+		Climb:       p.Climb(),
+		SunExposure: p.SunExposure(t),
+		Duration:    p.Duration(),
+	}
+}
+
+func Comparison(s1 Stats, s2 Stats) {
+	fmt.Printf("Relative difference of length: %f\n", (s2.Length-s1.Length)/s1.Length*100)
+	fmt.Printf("Relative difference of climb: %f\n", (s2.Climb-s1.Climb)/s1.Climb*100)
+	fmt.Printf("Relative difference of sun exposure: %f\n", (s2.SunExposure.Seconds()-s1.SunExposure.Seconds())/s1.Duration.Seconds()*100)
+	fmt.Printf("Relative difference of duration: %f\n", (s2.Duration.Seconds()-s1.Duration.Seconds())/s1.Duration.Seconds()*100)
 }

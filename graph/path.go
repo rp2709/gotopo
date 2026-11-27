@@ -1,154 +1,55 @@
 package graph
 
 import (
-	"context"
 	"flag"
-	"log/slog"
 	"os"
-	"time"
 
 	"github.com/rp2709/gotopo/gotopo"
-	"github.com/twpayne/go-geom"
 )
 
+type command int
+
+const (
+	create command = iota
+	stats
+	export
+)
+
+var commandFromName = map[string]command{
+	"create": create,
+	"stats":  stats,
+	"export": export,
+}
+
+var commandDescription = map[command]string{
+	create: "Create a new path between to points",
+	stats:  "Show statistics about a path or compare two",
+	export: "Export a path to GPX or GeoJSON file",
+}
+
+type commandFunction func(gotopo.DatabaseConfig, []string) error
+
+var commandEntrypoint = map[command]commandFunction{
+	create: doCreate,
+	stats:  doStats,
+	export: doExport,
+}
+
 func Run(db gotopo.DatabaseConfig, args []string) error {
-	pathFlagset := flag.NewFlagSet("path", flag.ExitOnError)
-	startX := pathFlagset.Float64("startX", 2540426.90, "start X coordinate")
-	startY := pathFlagset.Float64("startY", 1187322.16, "start Y coordinate")
-	endX := pathFlagset.Float64("endX", 2539815.1, "end X coordinate")
-	endY := pathFlagset.Float64("endY", 1198109.3, "end Y coordinate")
+	flags := flag.NewFlagSet("path", flag.ExitOnError)
+	_ = flags.Parse(args)
 
-	distanceWeight := pathFlagset.Float64("distance-weight", 0.2, "distance weight")
-	roadTypeWeight := pathFlagset.Float64("road-type-weight", 0.2, "road type weight")
-	slopeWeight := pathFlagset.Float64("slope-weight", 0.2, "slope weight")
-	sunExposureWeight := pathFlagset.Float64("sun-exposure-weight", 0.2, "sun exposure weight")
-	surfaceWeight := pathFlagset.Float64("surface-weight", 0.2, "surface weight")
-
-	err := pathFlagset.Parse(args)
-	if err != nil {
-		return err
+	// read subcommand
+	if flags.NArg() < 1 {
+		flags.Usage()
+		os.Exit(1)
+	}
+	cmd, ok := commandFromName[flags.Arg(0)]
+	if !ok {
+		flags.Usage()
+		os.Exit(2)
 	}
 
-	var metrics = Metrics{
-		Metric{
-			name:     "distance",
-			evaluate: distanceMetric,
-			weight:   *distanceWeight,
-		},
-		Metric{
-			name:     "road type",
-			evaluate: roadTypeMetric,
-			weight:   *roadTypeWeight,
-		},
-		Metric{
-			name:     "surface type",
-			evaluate: surfaceTypeMetric,
-			weight:   *surfaceWeight,
-		},
-		Metric{
-			name:     "slope",
-			evaluate: slopeMetric,
-			weight:   *slopeWeight,
-		},
-		Metric{
-			name:     "sun exposure",
-			evaluate: sunExposureMetric,
-			weight:   *sunExposureWeight,
-		},
-	}
-
-	metrics.Balance() //forces sum of weight to be 100%
-
-	ctx := context.Background()
-	queries, conn, err := db.Connect(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close(ctx)
-
-	startPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{*startX, *startY})
-	endPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{*endX, *endY})
-
-	startVertex, err := queries.GetClosestVertexWithin(ctx, gotopo.GetClosestVertexWithinParams{
-		Point:       startPoint,
-		MaxDistance: 100.0,
-	})
-	if err != nil {
-		return err
-	}
-	slog.Info("found starting vertex", "vertex_id", startVertex)
-
-	endVertex, err := queries.GetClosestVertexWithin(ctx, gotopo.GetClosestVertexWithinParams{
-		Point:       endPoint,
-		MaxDistance: 50.0,
-	})
-	if err != nil {
-		return err
-	}
-	slog.Info("found ending vertex", "vertex_id", endVertex)
-
-	margin := 5000.0
-
-	minX := min(startPoint.X(), endPoint.X()) - margin
-	minY := min(startPoint.Y(), endPoint.Y()) - margin
-	maxX := max(startPoint.X(), endPoint.X()) + margin
-	maxY := max(startPoint.Y(), endPoint.Y()) + margin
-
-	pathArea := geom.NewPolygon(geom.XY).SetSRID(2056).MustSetCoords([][]geom.Coord{{
-		{minX, minY},
-		{maxX, minY},
-		{maxX, maxY},
-		{minX, maxY},
-		{minX, minY}, // ring must be closed
-	}})
-
-	slog.Debug("Start loading graph")
-	rows, err := queries.GetGraphWithin(ctx, pathArea)
-	if err != nil {
-		return err
-	}
-	slog.Info("loaded graph", "rows", len(rows))
-
-	g := FromRows(rows)
-	slog.Info("starting to compute shortest path")
-	path, err := ShortestPath(g, startVertex, endVertex, time.Now(), metrics, DefaultEdgeDuration)
-	if err != nil {
-		return err
-	}
-
-	slog.Info("shortest path found", "length", len(path))
-	pathId, err := queries.AddPath(ctx)
-	if err != nil {
-		return err
-	}
-
-	pathEdges := make([]gotopo.AddEdgesToPathParams, 0, len(path))
-	for i, edge := range path {
-		pathEdges = append(pathEdges, gotopo.AddEdgesToPathParams{
-			PathID: pathId,
-			EdgeID: edge.EdgeID,
-			Seq:    int32(i),
-		})
-	}
-
-	_, err = queries.AddEdgesToPath(ctx, pathEdges)
-
-	println("added path with id", pathId)
-
-	gpx := existingPath{
-		path: path,
-		id:   pathId,
-	}.toGpx()
-	file, err := os.Create("trace.gpx")
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	err = gpx.WriteIndent(file, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	return err
+	commandArgs := flags.Args()[1:]
+	return commandEntrypoint[cmd](db, commandArgs)
 }
