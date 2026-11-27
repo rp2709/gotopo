@@ -48,6 +48,10 @@ func VisualizeViewshed(
 	bits pgtype.Bits,
 	size int,
 	method PackingMethod,
+	useMask bool,
+	sunAzimuth float64,
+	sunZenith float64,
+	showSun bool,
 ) error {
 	// Validate input.
 	if !bits.Valid {
@@ -70,8 +74,9 @@ func VisualizeViewshed(
 		)
 	}
 
-	// Create a square grayscale image.
-	img := image.NewGray(image.Rect(0, 0, int(size), int(size)))
+	// Create a square image. The viewshed itself is grayscale; the sun, when
+	// requested, is drawn in colour.
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
 
 	center := float64(size-1) / 2
 	radius := float64(size) / 2
@@ -87,6 +92,7 @@ func VisualizeViewshed(
 			// Pixels outside the hemisphere remain black.
 			radiusSquared := px*px + py*py
 			if radiusSquared > 1 {
+				img.Set(x, y, color.Black)
 				continue
 			}
 
@@ -99,17 +105,26 @@ func VisualizeViewshed(
 			azimuth := math.Atan2(py, px)
 			zenith := math.Asin(pz)
 
-			obstruction := method.Interpolate(bits, azimuth, zenith)
-			if math.IsNaN(obstruction) || math.IsInf(obstruction, 0) {
-				continue
+			var obstruction float64
+			if useMask {
+				obstruction = maskObstruction(bits, method, azimuth, zenith)
+			} else {
+				obstruction = method.Interpolate(bits, azimuth, zenith)
+				if math.IsNaN(obstruction) || math.IsInf(obstruction, 0) {
+					continue
+				}
+				obstruction = math.Max(0, math.Min(1, obstruction))
 			}
-			obstruction = math.Max(0, math.Min(1, obstruction))
 
 			// Keep the original colour scale: 240 for unobstructed, 128
 			// for fully obstructed, smoothly blended in between.
 			gray := uint8(math.Round(240 - 112*obstruction))
-			img.SetGray(x, y, color.Gray{Y: gray})
+			img.Set(x, y, color.Gray{Y: gray})
 		}
+	}
+
+	if showSun {
+		drawSun(img, center, radius, sunAzimuth, sunZenith, size)
 	}
 
 	// Encode and save as PNG.
@@ -128,4 +143,43 @@ func VisualizeViewshed(
 	}
 
 	return nil
+}
+
+// maskObstruction reads the single bit selected by method.Mask at the given
+// spherical coordinates, returning the raw (uninterpolated) obstruction value.
+func maskObstruction(bits pgtype.Bits, method PackingMethod, azimuth, zenith float64) float64 {
+	mask := method.Mask(azimuth, zenith)
+	for i, b := range mask.Bytes {
+		if i >= len(bits.Bytes) {
+			break
+		}
+		if b&bits.Bytes[i] != 0 {
+			return 1
+		}
+	}
+	return 0
+}
+
+// drawSun projects the sun onto the hemisphere and paints a yellow marker.
+// The zenith coordinate is measured above the horizon, as in the packing
+// method, so the zenith angle passed to sphericalToVector3 is complementary.
+func drawSun(img *image.RGBA, center, radius, azimuth, zenith float64, size int) {
+	if zenith < 0 {
+		return // Sun below the horizon.
+	}
+
+	direction := sphericalToVector3(azimuth, math.Pi/2-zenith)
+	sx := center + direction.x*radius
+	sy := center - direction.y*radius
+
+	markerRadius := math.Max(3, float64(size)/80)
+	for y := max(0, int(sy-markerRadius)); y <= min(size-1, int(sy+markerRadius)); y++ {
+		for x := max(0, int(sx-markerRadius)); x <= min(size-1, int(sx+markerRadius)); x++ {
+			dx := float64(x) - sx
+			dy := float64(y) - sy
+			if dx*dx+dy*dy <= markerRadius*markerRadius {
+				img.SetRGBA(x, y, color.RGBA{R: 255, G: 224, B: 64, A: 255})
+			}
+		}
+	}
 }

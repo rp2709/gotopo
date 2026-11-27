@@ -7,10 +7,12 @@ import (
 	"log/slog"
 	"math"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/rp2709/gotopo/gotopo"
 	"github.com/rp2709/gotopo/schema"
+	"github.com/rp2709/gotopo/sg2"
 	"github.com/rp2709/gotopo/vrt_reader"
 	"github.com/twpayne/go-geom"
 )
@@ -22,13 +24,19 @@ func doVisualizeViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConf
 	size := flags.Int("size", 800, "size of the image in pixels")
 	output := flags.String("output", "viewshed.png", "output file name")
 	samplePointId := flags.Int("sample-point-id", -1, "id of the sample point (takes priority over point viewshed if specified, errors if viewshed is null)")
+	useMask := flags.Bool("mask", false, "show the raw sampled bits using Mask instead of bilinear interpolation")
+	showSun := flags.Bool("sun", false, "draw the sun on the image")
+	sunTimeStr := flags.String("sun-time", "2026-11-27 14:00:00", "time used to compute the sun position (year-month-day hh:mm:ss)")
 	err := flags.Parse(args)
 	if err != nil {
 		return err
 	}
 
 	var vsb pgtype.Bits
+	var point geom.Point
 	if *samplePointId == -1 {
+		point = *geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{*x, *y})
+
 		dsm, err := vrt_reader.OpenDataset(viewshedConfig.DSMFilePath, 0)
 		if err != nil {
 			return err
@@ -38,8 +46,6 @@ func doVisualizeViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConf
 		if err != nil {
 			return err
 		}
-
-		point := *geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{*x, *y})
 
 		dsm.LoadArea(
 			point.X()-viewshedConfig.MaxDistance,
@@ -66,10 +72,31 @@ func doVisualizeViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConf
 		if err != nil {
 			return err
 		}
+		if samplePoint.Location == nil {
+			return fmt.Errorf("sample point has no location")
+		}
+		point = *samplePoint.Location
 		vsb = samplePoint.Viewshed
 		if !vsb.Valid {
 			return fmt.Errorf("sample point does not have a viewshed")
 		}
+	}
+
+	sunAzimuth, sunZenith := 0.0, 0.0
+	if *showSun {
+		sunTime, err := time.Parse(time.DateTime, *sunTimeStr)
+		if err != nil {
+			return fmt.Errorf("parse sun time: %w", err)
+		}
+		azimuth, altitude := sg2.SunPosition(point, sunTime)
+		if math.IsNaN(azimuth) || math.IsNaN(altitude) {
+			return fmt.Errorf("could not compute the sun position at the given time and location")
+		}
+		// SunPosition gives a compass azimuth (clockwise from north), while
+		// the packing method measures it counter-clockwise from +X (east).
+		sunAzimuth = math.Pi/2 - azimuth
+		// The packing method's "zenith" coordinate is the angle above the horizon.
+		sunZenith = altitude
 	}
 
 	return VisualizeViewshed(
@@ -77,6 +104,10 @@ func doVisualizeViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConf
 		vsb,
 		*size,
 		packingMethod,
+		*useMask,
+		sunAzimuth,
+		sunZenith,
+		*showSun,
 	)
 }
 

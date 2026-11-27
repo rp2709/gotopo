@@ -5,11 +5,10 @@
 // Y is latitude, both in decimal degrees. If the point has a Z coordinate it
 // is interpreted as ellipsoidal height in metres; otherwise height is zero.
 //
-// SunPosition returns azimuth clockwise from true north in [0, 360) degrees
-// and geometric altitude in degrees (positive above the horizon). Altitude is
+// SunPosition returns azimuth clockwise from true north in radians
+// and geometric altitude in radians (positive above the horizon). Altitude is
 // not corrected for atmospheric refraction, matching the core SG2 output
-// (topocentric gamma_S0). The supplied time is interpreted as an absolute
-// instant and converted to UTC; UTC approximates UT1 for this implementation.
+// (topocentric gamma_S0). The supplied time is interpreted as UTC+2 and is corrected as such
 //
 // SG2's published accuracy is approximately 0.003 degrees over 1980–2030.
 // The direct trigonometric series is evaluated without the optional
@@ -38,6 +37,8 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 	if point.Empty() {
 		return invalid, invalid
 	}
+
+	instant = instant.Add(time.Duration(-2) * time.Hour)
 
 	coords := point.Coords()
 	longitude := coords[0]

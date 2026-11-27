@@ -56,8 +56,7 @@ func sunExposureMetric(e gotopo.EdgeAgg, t time.Time) float64 {
 	if math.IsNaN(altitude) || altitude <= 0 {
 		return 0
 	}
-	azimuth = azimuth * math.Pi / 180
-	zenith := math.Pi/2 - altitude*math.Pi/180
+	zenith := math.Pi/2 - altitude
 	packingMethod := viewsheds_generation.DefaultEvenPackingMethod
 
 	score := 0.0

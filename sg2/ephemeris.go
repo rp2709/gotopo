@@ -106,7 +106,7 @@ func sunPosition(latitudeDeg, longitudeDeg, heightM float64, instant time.Time) 
 		-1, 1,
 	))
 
-	return radiansToDegrees(azimuthRad), radiansToDegrees(altitudeRad)
+	return azimuthRad, altitudeRad
 }
 
 func julianDay(t time.Time) float64 {
@@ -130,7 +130,6 @@ func deltaTSG2(year int, month time.Month) float64 {
 }
 
 func degreesToRadians(degrees float64) float64 { return degrees * math.Pi / 180.0 }
-func radiansToDegrees(radians float64) float64 { return radians * 180.0 / math.Pi }
 
 func wrapRadians(angle float64) float64 {
 	wrapped := math.Mod(angle, 2*math.Pi)
