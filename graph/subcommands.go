@@ -156,7 +156,7 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 
 func doStats(db gotopo.DatabaseConfig, args []string) error {
 	flags := flag.NewFlagSet("path stats", flag.ExitOnError)
-	firstPathId := flags.Int("fst-pid", 0, "First Path ID")
+	firstPathId := flags.Int("fst-pid", 1, "First Path ID")
 	secondPathId := flags.Int("snd-pid", -1, "Second Path ID")
 	err := flags.Parse(args)
 	if err != nil {
@@ -206,5 +206,35 @@ func doStats(db gotopo.DatabaseConfig, args []string) error {
 }
 
 func doExport(db gotopo.DatabaseConfig, args []string) error {
-	return nil
+	flags := flag.NewFlagSet("path stats", flag.ExitOnError)
+	firstPathId := flags.Int("id", 1, "id of the path to export")
+	output := flags.String("output", "trace.gpx", "name of the output file")
+	err := flags.Parse(args)
+	if err != nil {
+		return err
+	}
+
+	ctx := context.Background()
+	queries, conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx)
+
+	rows, err := queries.GetPath(ctx, int32(*firstPathId))
+	if err != nil {
+		return err
+	}
+	path := newExistingPath(rows)
+
+	file, err := os.Create(*output)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	gpx := path.toGpx()
+	err = gpx.WriteIndent(file, "", "  ")
+
+	return err
 }
