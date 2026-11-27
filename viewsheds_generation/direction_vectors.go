@@ -76,18 +76,16 @@ func VisualizeViewshed(
 	center := float64(size-1) / 2
 	radius := float64(size) / 2
 
-	for y := 0; y < int(size); y++ {
-		for x := 0; x < int(size); x++ {
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
 
 			// Map the pixel onto the projected hemisphere.
 			// Image Y increases downwards, hence the inverted Y coordinate.
 			px := (float64(x) - center) / radius
 			py := (center - float64(y)) / radius
 
-			// Distance from the center of the projected hemisphere.
-			radiusSquared := px*px + py*py
-
 			// Pixels outside the hemisphere remain black.
+			radiusSquared := px*px + py*py
 			if radiusSquared > 1 {
 				continue
 			}
@@ -95,54 +93,21 @@ func VisualizeViewshed(
 			// Orthographic projection onto the upper unit hemisphere.
 			pz := math.Sqrt(1 - radiusSquared)
 
-			// Minimum angle from horizon: the outer circular band is always obstructed.
-			angleFromHorizon := math.Asin(pz)
-			if angleFromHorizon < minimumAngleFromHorizon {
-				img.SetGray(x, y, color.Gray{Y: 75})
+			// Spherical coordinates of the pixel. The packing method's
+			// "zenith" coordinate is the angle above the horizon (as used
+			// by its direction generators), hence asin rather than acos.
+			azimuth := math.Atan2(py, px)
+			zenith := math.Asin(pz)
+
+			obstruction := method.Interpolate(bits, azimuth, zenith)
+			if math.IsNaN(obstruction) || math.IsInf(obstruction, 0) {
 				continue
 			}
+			obstruction = math.Max(0, math.Min(1, obstruction))
 
-			// Minimum angle from zenith: the central disk is always visible.
-			zenithAngle := math.Acos(pz)
-			if zenithAngle < minimumAngleFromZenith {
-				img.SetGray(x, y, color.Gray{Y: 255})
-				continue
-			}
-
-			pixelDirection := vector3{
-				x: px,
-				y: py,
-				z: pz,
-			}
-
-			// Find the sampled direction with the smallest angular distance.
-			closestIndex := 0
-			maxDotProduct := math.Inf(-1)
-
-			for i, direction := range method.Directions() {
-				dotProduct :=
-					pixelDirection.x*direction.x +
-						pixelDirection.y*direction.y +
-						pixelDirection.z*direction.z
-
-				if dotProduct > maxDotProduct {
-					maxDotProduct = dotProduct
-					closestIndex = i
-				}
-			}
-
-			// PostgreSQL bit strings are stored MSB-first.
-			// Bit 0 is the most significant bit of the first byte.
-			bitIndex := int32(closestIndex)
-			bitMask := byte(0x80 >> uint(bitIndex%8))
-
-			isVisible := bits.Bytes[bitIndex/8]&bitMask != 0
-
-			gray := uint8(240) // White for 0.
-			if isVisible {
-				gray = 128 // Gray for 1.
-			}
-
+			// Keep the original colour scale: 240 for unobstructed, 128
+			// for fully obstructed, smoothly blended in between.
+			gray := uint8(math.Round(240 - 112*obstruction))
 			img.SetGray(x, y, color.Gray{Y: gray})
 		}
 	}
