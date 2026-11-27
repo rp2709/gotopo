@@ -100,34 +100,53 @@ func slopeMetric(e gotopo.EdgeAgg, _ time.Time) float64 {
 	return 3 * slopeScore
 }
 
-var DefaultMetrics = Metrics{
-	Metric{
-		name:     "distance",
-		evaluate: distanceMetric,
-		weight:   0.20,
-	},
-	Metric{
-		name:     "road type",
-		evaluate: roadTypeMetric,
-		weight:   0.20,
-	},
-	Metric{
-		name:     "surface type",
-		evaluate: surfaceTypeMetric,
-		weight:   0.20,
-	},
-	Metric{
-		name:     "slope",
-		evaluate: slopeMetric,
-		weight:   0.20,
-	},
-	Metric{
-		name:     "sun exposure",
-		evaluate: sunExposureMetric,
-		weight:   0.20,
-	},
-}
+const (
+	flatCyclingSpeedKmh = 16.0
+	minCyclingSpeedKmh  = 5.0
+	maxCyclingSpeedKmh  = 35.0
+)
 
 func DefaultEdgeDuration(e gotopo.EdgeAgg) time.Duration {
-	return time.Duration(float64(time.Hour.Nanoseconds()) * (e.Length / 15000.0))
+	coords := e.Shape.FlatCoords()
+	stride := e.Shape.Stride()
+	n := e.Shape.NumCoords()
+
+	if n < 2 || e.Length <= 0 {
+		return 0
+	}
+
+	startElevation := coords[2]
+	endElevation := coords[(n-1)*stride+2]
+
+	slope := (endElevation - startElevation) / e.Length
+
+	// Convert gradient to percentage.
+	slopePercent := slope * 100
+
+	speed := flatCyclingSpeedKmh
+
+	if slopePercent > 0 {
+		speed -= 1.44 * slopePercent
+	} else {
+		speed += 0.86 * -slopePercent
+	}
+
+	speed = math.Max(minCyclingSpeedKmh,
+		math.Min(maxCyclingSpeedKmh, speed))
+
+	// Convert metres and km/h into seconds.
+	seconds := e.Length * 3.6 / speed
+
+	return time.Duration(seconds * float64(time.Second))
+}
+
+func (metrics Metrics) Balance() {
+	sumOfWeight := 0.0
+	for _, m := range metrics {
+		sumOfWeight += m.weight
+	}
+	adjustment := 1.0 / sumOfWeight
+	for i := range metrics {
+		metrics[i].weight *= adjustment
+	}
 }

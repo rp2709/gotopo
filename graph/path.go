@@ -2,6 +2,7 @@ package graph
 
 import (
 	"context"
+	"flag"
 	"log/slog"
 	"time"
 
@@ -9,7 +10,54 @@ import (
 	"github.com/twpayne/go-geom"
 )
 
-func Run(db gotopo.DatabaseConfig, _ []string) error {
+func Run(db gotopo.DatabaseConfig, args []string) error {
+	pathFlagset := flag.NewFlagSet("path", flag.ExitOnError)
+	startX := pathFlagset.Float64("startX", 2540426.90, "start X coordinate")
+	startY := pathFlagset.Float64("startY", 1187322.16, "start Y coordinate")
+	endX := pathFlagset.Float64("endX", 2539815.1, "end X coordinate")
+	endY := pathFlagset.Float64("endY", 1198109.3, "end Y coordinate")
+
+	distanceWeight := pathFlagset.Float64("distance-weight", 0.2, "distance weight")
+	roadTypeWeight := pathFlagset.Float64("road-type-weight", 0.2, "road type weight")
+	slopeWeight := pathFlagset.Float64("slope-weight", 0.2, "slope weight")
+	sunExposureWeight := pathFlagset.Float64("sun-exposure-weight", 0.2, "sun exposure weight")
+	surfaceWeight := pathFlagset.Float64("surface-weight", 0.2, "surface weight")
+
+	err := pathFlagset.Parse(args)
+	if err != nil {
+		return err
+	}
+
+	var metrics = Metrics{
+		Metric{
+			name:     "distance",
+			evaluate: distanceMetric,
+			weight:   *distanceWeight,
+		},
+		Metric{
+			name:     "road type",
+			evaluate: roadTypeMetric,
+			weight:   *roadTypeWeight,
+		},
+		Metric{
+			name:     "surface type",
+			evaluate: surfaceTypeMetric,
+			weight:   *surfaceWeight,
+		},
+		Metric{
+			name:     "slope",
+			evaluate: slopeMetric,
+			weight:   *slopeWeight,
+		},
+		Metric{
+			name:     "sun exposure",
+			evaluate: sunExposureMetric,
+			weight:   *sunExposureWeight,
+		},
+	}
+
+	metrics.Balance() //forces sum of weight to be 100%
+
 	ctx := context.Background()
 	queries, conn, err := db.Connect(ctx)
 	if err != nil {
@@ -17,8 +65,8 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	}
 	defer conn.Close(ctx)
 
-	startPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{2540426.90, 1187322.16})
-	endPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{2539815.1, 1198109.3})
+	startPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{*startX, *startY})
+	endPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{*endX, *endY})
 
 	startVertex, err := queries.GetClosestVertexWithin(ctx, gotopo.GetClosestVertexWithinParams{
 		Point:       startPoint,
@@ -62,7 +110,7 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 
 	g := FromRows(rows)
 	slog.Info("starting to compute shortest path")
-	path, err := ShortestPath(g, startVertex, endVertex, time.Now(), DefaultMetrics, DefaultEdgeDuration)
+	path, err := ShortestPath(g, startVertex, endVertex, time.Now(), metrics, DefaultEdgeDuration)
 	if err != nil {
 		return err
 	}
