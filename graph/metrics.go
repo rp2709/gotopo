@@ -44,6 +44,7 @@ var surfaceTypeScores = map[schema.SurfaceType]float64{
 	schema.SURFACE_PAS_DE_VALEUR: 0.4,
 }
 
+// Percentage of the distance spent in the sun
 func sunExposureMetric(e gotopo.EdgeAgg, t time.Time) float64 {
 	if len(e.Viewsheds) == 0 {
 		return 0
