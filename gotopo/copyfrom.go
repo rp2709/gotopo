@@ -9,6 +9,40 @@ import (
 	"context"
 )
 
+// iteratorForAddEdgesToPath implements pgx.CopyFromSource.
+type iteratorForAddEdgesToPath struct {
+	rows                 []AddEdgesToPathParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForAddEdgesToPath) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForAddEdgesToPath) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].PathID,
+		r.rows[0].EdgeID,
+		r.rows[0].Seq,
+	}, nil
+}
+
+func (r iteratorForAddEdgesToPath) Err() error {
+	return nil
+}
+
+func (q *Queries) AddEdgesToPath(ctx context.Context, arg []AddEdgesToPathParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"paths_edges"}, []string{"pid", "eid", "seq"}, &iteratorForAddEdgesToPath{rows: arg})
+}
+
 // iteratorForInsertEdge implements pgx.CopyFromSource.
 type iteratorForInsertEdge struct {
 	rows                 []InsertEdgeParams

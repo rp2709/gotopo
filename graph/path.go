@@ -18,11 +18,11 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	defer conn.Close(ctx)
 
 	startPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{2540426.90, 1187322.16})
-	endPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{2540374.29, 1181158.43})
+	endPoint := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{2539815.1, 1198109.3})
 
 	startVertex, err := queries.GetClosestVertexWithin(ctx, gotopo.GetClosestVertexWithinParams{
 		Point:       startPoint,
-		MaxDistance: 50.0,
+		MaxDistance: 100.0,
 	})
 	if err != nil {
 		return err
@@ -68,17 +68,19 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	}
 
 	slog.Info("shortest path found", "length", len(path))
-	pathMultiLineString := geom.NewMultiLineString(geom.XYZ).SetSRID(2056)
-	for _, e := range path {
-		err = pathMultiLineString.Push(e.Shape)
-		if err != nil {
-			return err
-		}
-	}
-
-	err = queries.AddPath(ctx, pathMultiLineString)
+	pathId, err := queries.AddPath(ctx)
 	if err != nil {
 		return err
 	}
-	return nil
+
+	pathEdges := make([]gotopo.AddEdgesToPathParams, 0, len(path))
+	for i, edge := range path {
+		pathEdges = append(pathEdges, gotopo.AddEdgesToPathParams{
+			PathID: pathId,
+			EdgeID: edge.EdgeID,
+			Seq:    int32(i),
+		})
+	}
+	_, err = queries.AddEdgesToPath(ctx, pathEdges)
+	return err
 }

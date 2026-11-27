@@ -30,8 +30,25 @@ type EdgeAgg struct {
 }
 
 type Path struct {
-	Pid   int32
-	Shape *geom.MultiLineString
+	Pid int32
+}
+
+type PathsEdge struct {
+	Pid int32
+	Eid int32
+	Seq int32
+}
+
+type PathsJoined struct {
+	Pid         int32
+	EdgeID      int32
+	StartVid    int32
+	NeighbourID int32
+	Length      interface{}
+	Shape       interface{}
+	RoadType    pgtype.Int4
+	SurfaceType pgtype.Int4
+	Viewsheds   interface{}
 }
 
 type SamplePoint struct {
@@ -39,6 +56,7 @@ type SamplePoint struct {
 	Eid      int32
 	Location *geom.Point
 	Viewshed pgtype.Bits
+	Packing  pgtype.Int2
 }
 
 type SamplePointExtent struct {
@@ -889,6 +907,12 @@ type TlmVersorgungsbautePkt struct {
 type Vertex struct {
 	Vid      int32
 	Location *geom.Point
+}
+
+type ViewshedPackingMethod struct {
+	Pmid       int16
+	Method     string
+	Parameters pgtype.Text
 }
 
 type WorkArea struct {

@@ -94,9 +94,12 @@ WHERE st_dwithin(location, sqlc.arg(point)::geometry, sqlc.arg(max_distance)::fl
 ORDER BY location <-> sqlc.arg(point)::geometry
 LIMIT 1;
 
--- name: AddPath :exec
-INSERT INTO paths (shape)
-VALUES(st_linemerge($1));
+-- name: AddPath :one
+INSERT INTO paths DEFAULT VALUES RETURNING pid;
+
+-- name: AddEdgesToPath :copyfrom
+INSERT INTO paths_edges(pid, eid,seq)
+VALUES(sqlc.arg(path_id),sqlc.arg(edge_id),sqlc.arg(seq));
 
 -- name: GetSamplePoint :one
 SELECT

@@ -13,14 +13,21 @@ import (
 	geom "github.com/twpayne/go-geom"
 )
 
-const addPath = `-- name: AddPath :exec
-INSERT INTO paths (shape)
-VALUES(st_linemerge($1))
+type AddEdgesToPathParams struct {
+	PathID int32
+	EdgeID int32
+	Seq    int32
+}
+
+const addPath = `-- name: AddPath :one
+INSERT INTO paths DEFAULT VALUES RETURNING pid
 `
 
-func (q *Queries) AddPath(ctx context.Context, stLinemerge interface{}) error {
-	_, err := q.db.Exec(ctx, addPath, stLinemerge)
-	return err
+func (q *Queries) AddPath(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, addPath)
+	var pid int32
+	err := row.Scan(&pid)
+	return pid, err
 }
 
 const deleteAllEdges = `-- name: DeleteAllEdges :exec
@@ -234,7 +241,7 @@ func (q *Queries) GetRoads(ctx context.Context) ([]GetRoadsRow, error) {
 
 const getSamplePoint = `-- name: GetSamplePoint :one
 SELECT
-    sid, eid, location, viewshed
+    sid, eid, location, viewshed, packing
 FROM sample_point
 WHERE sid = $1
 `
@@ -247,12 +254,13 @@ func (q *Queries) GetSamplePoint(ctx context.Context, sid int32) (SamplePoint, e
 		&i.Eid,
 		&i.Location,
 		&i.Viewshed,
+		&i.Packing,
 	)
 	return i, err
 }
 
 const getSamplePointsWithin = `-- name: GetSamplePointsWithin :many
-SELECT sid, eid, location, viewshed
+SELECT sid, eid, location, viewshed, packing
 FROM sample_point
 WHERE st_within(location,$1)
 `
@@ -271,6 +279,7 @@ func (q *Queries) GetSamplePointsWithin(ctx context.Context, stWithin interface{
 			&i.Eid,
 			&i.Location,
 			&i.Viewshed,
+			&i.Packing,
 		); err != nil {
 			return nil, err
 		}
@@ -283,7 +292,7 @@ func (q *Queries) GetSamplePointsWithin(ctx context.Context, stWithin interface{
 }
 
 const getSomeSamplePoints = `-- name: GetSomeSamplePoints :many
-SELECT sid, eid, location, viewshed
+SELECT sid, eid, location, viewshed, packing
 FROM sample_point
 LIMIT $1
 `
@@ -302,6 +311,7 @@ func (q *Queries) GetSomeSamplePoints(ctx context.Context, limit int32) ([]Sampl
 			&i.Eid,
 			&i.Location,
 			&i.Viewshed,
+			&i.Packing,
 		); err != nil {
 			return nil, err
 		}
