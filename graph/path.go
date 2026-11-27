@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/rp2709/gotopo/gotopo"
@@ -129,6 +130,25 @@ func Run(db gotopo.DatabaseConfig, args []string) error {
 			Seq:    int32(i),
 		})
 	}
+
 	_, err = queries.AddEdgesToPath(ctx, pathEdges)
+
+	println("added path with id", pathId)
+
+	gpx := existingPath{
+		path: path,
+		id:   pathId,
+	}.toGpx()
+	file, err := os.Create("trace.gpx")
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	err = gpx.WriteIndent(file, "", "  ")
+	if err != nil {
+		return err
+	}
+
 	return err
 }

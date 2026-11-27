@@ -39,3 +39,11 @@ func (p Path) SunExposure(departureTime time.Time) time.Duration {
 	}
 	return timeInTheSun
 }
+
+func (p Path) Duration() time.Duration {
+	d := time.Duration(0)
+	for _, edge := range p {
+		d += DefaultEdgeDuration(edge)
+	}
+	return d
+}

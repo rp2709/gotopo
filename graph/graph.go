@@ -33,3 +33,26 @@ func FromRows(rows []gotopo.GetGraphWithinRow) Graph {
 	}
 	return vertices
 }
+
+type existingPath struct {
+	path Path
+	id   int32
+}
+
+func newExistingPath(rows []gotopo.PathsJoined) (p existingPath) {
+	p.id = rows[0].Pid
+	for _, row := range rows {
+		p.path = append(p.path, gotopo.EdgeAgg{
+			EdgeID:      row.EdgeID,
+			StartVid:    row.StartVid,
+			NeighbourID: row.NeighbourID,
+			Length:      row.Length,
+			Shape:       row.Shape,
+			RoadType:    row.RoadType,
+			SurfaceType: row.SurfaceType,
+			Viewsheds:   row.Viewsheds,
+		})
+	}
+
+	return p
+}

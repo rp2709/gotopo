@@ -17,10 +17,10 @@
 package sg2
 
 import (
-	"fmt"
 	"math"
 	"time"
 
+	"github.com/rp2709/gotopo/utils"
 	"github.com/twpayne/go-geom"
 )
 
@@ -40,11 +40,8 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 	}
 
 	if point.SRID() == _SRIDLV95 {
-		npoint, err := toWGS84(&point)
-		if err != nil {
-			return invalid, invalid
-		}
-		point = *npoint
+		lat, lon := utils.ToWGS84(point.X(), point.Y())
+		point = *geom.NewPoint(geom.XY).SetSRID(_SRIDWGS84).MustSetCoords(geom.Coord{lat, lon})
 	}
 
 	longitude := point.X()
@@ -62,53 +59,6 @@ const (
 	_SRIDLV95  = 2056
 	_SRIDWGS84 = 4326
 )
-
-// ToWGS84 converts a point from Swiss LV95 (EPSG:2056)
-// to WGS84 longitude/latitude (EPSG:4326).
-func toWGS84(point *geom.Point) (*geom.Point, error) {
-	if point == nil {
-		return nil, fmt.Errorf("point cannot be nil")
-	}
-
-	if point.SRID() != _SRIDLV95 {
-		return nil, fmt.Errorf("expected SRID %d, got %d",
-			_SRIDLV95, point.SRID())
-	}
-
-	// LV95 coordinates:
-	// X = Easting
-	// Y = Northing
-	e := point.X()
-	n := point.Y()
-
-	// Convert to the auxiliary Swiss coordinate system.
-	y := (e - 2600000.0) / 1000000.0
-	x := (n - 1200000.0) / 1000000.0
-
-	// Longitude in units of 10,000 arc-seconds.
-	lon := 2.6779094 +
-		4.728982*y +
-		0.791484*y*x +
-		0.1306*y*x*x -
-		0.0436*y*y*y
-
-	// Latitude in units of 10,000 arc-seconds.
-	lat := 16.9023892 +
-		3.238272*x -
-		0.270978*y*y -
-		0.002528*x*x -
-		0.0447*y*y*x -
-		0.0140*x*x*x
-
-	// Convert to decimal degrees.
-	lon *= 100.0 / 36.0
-	lat *= 100.0 / 36.0
-
-	// Return a new point (longitude, latitude).
-	return geom.NewPoint(geom.XY).
-		SetSRID(_SRIDWGS84).
-		MustSetCoords(geom.Coord{lon, lat}), nil
-}
 
 func finite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)

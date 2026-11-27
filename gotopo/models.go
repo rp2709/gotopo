@@ -44,11 +44,11 @@ type PathsJoined struct {
 	EdgeID      int32
 	StartVid    int32
 	NeighbourID int32
-	Length      interface{}
-	Shape       interface{}
-	RoadType    pgtype.Int4
-	SurfaceType pgtype.Int4
-	Viewsheds   interface{}
+	Length      float64
+	Shape       *geom.LineString
+	RoadType    schema.ObjectType
+	SurfaceType schema.SurfaceType
+	Viewsheds   []pgtype.Bits
 }
 
 type SamplePoint struct {

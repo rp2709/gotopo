@@ -192,6 +192,42 @@ func (q *Queries) GetNextWorkArea(ctx context.Context, arg GetNextWorkAreaParams
 	return i, err
 }
 
+const getPath = `-- name: GetPath :many
+SELECT pid, edge_id, start_vid, neighbour_id, length, shape, road_type, surface_type, viewsheds
+FROM paths_joined
+WHERE pid = $1
+`
+
+func (q *Queries) GetPath(ctx context.Context, pathID int32) ([]PathsJoined, error) {
+	rows, err := q.db.Query(ctx, getPath, pathID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PathsJoined
+	for rows.Next() {
+		var i PathsJoined
+		if err := rows.Scan(
+			&i.Pid,
+			&i.EdgeID,
+			&i.StartVid,
+			&i.NeighbourID,
+			&i.Length,
+			&i.Shape,
+			&i.RoadType,
+			&i.SurfaceType,
+			&i.Viewsheds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRoads = `-- name: GetRoads :many
 SELECT objectid              AS gid,
        objektart             AS object_type,

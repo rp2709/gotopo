@@ -106,3 +106,8 @@ SELECT
     *
 FROM sample_point
 WHERE sid = $1;
+
+-- name: GetPath :many
+SELECT *
+FROM paths_joined
+WHERE pid = sqlc.arg(path_id);

@@ -107,9 +107,30 @@ sql:
               type: "LineString"
               pointer: true
 
-          - column: "paths.shape"
+          - column: "paths_joined.length"
+            go_type:
+              type: "float64"
+
+          - column: "paths_joined.viewsheds"
+            go_type:
+              type: "pgtype.Bits"
+              slice: true
+
+          - column: "paths_joined.road_type"
+            go_type:
+              import: "github.com/rp2709/gotopo/schema"
+              package: "schema"
+              type: "ObjectType"
+
+          - column: "paths_joined.surface_type"
+            go_type:
+              import: "github.com/rp2709/gotopo/schema"
+              package: "schema"
+              type: "SurfaceType"
+
+          - column: "paths_joined.shape"
             go_type:
               import: "github.com/twpayne/go-geom"
               package: "geom"
-              type: "MultiLineString"
+              type: "LineString"
               pointer: true
