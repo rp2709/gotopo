@@ -25,7 +25,7 @@ VALUES($1)
 RETURNING pid
 `
 
-func (q *Queries) AddPath(ctx context.Context, departureTime pgtype.Timestamp) (int32, error) {
+func (q *Queries) AddPath(ctx context.Context, departureTime pgtype.Timestamptz) (int32, error) {
 	row := q.db.QueryRow(ctx, addPath, departureTime)
 	var pid int32
 	err := row.Scan(&pid)

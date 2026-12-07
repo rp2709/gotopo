@@ -31,8 +31,8 @@ type EdgeAgg struct {
 
 type Path struct {
 	Pid           int32
-	CreationTime  pgtype.Timestamp
-	DepartureTime pgtype.Timestamp
+	CreationTime  pgtype.Timestamptz
+	DepartureTime pgtype.Timestamptz
 }
 
 type PathsEdge struct {
@@ -43,8 +43,8 @@ type PathsEdge struct {
 
 type PathsJoined struct {
 	Pid           int32
-	CreationTime  pgtype.Timestamp
-	DepartureTime pgtype.Timestamp
+	CreationTime  pgtype.Timestamptz
+	DepartureTime pgtype.Timestamptz
 	EdgeID        int32
 	StartVid      int32
 	NeighbourID   int32
