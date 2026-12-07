@@ -19,7 +19,7 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 	startY := pathFlagset.Float64("start-y", 1187322.16, "start Y coordinate")
 	endX := pathFlagset.Float64("end-x", 2539815.1, "end X coordinate")
 	endY := pathFlagset.Float64("end-y", 1198109.3, "end Y coordinate")
-	departureTimeStr := pathFlagset.String("departure-time", "2026-11-27 14:00:00", "departure time in DateTime format (year-month-day hh:mm:ss)")
+	departureTimeStr := pathFlagset.String("departure-time", "2026-11-27T14:00:00Z02:00", "departure time in RFC3339 format")
 
 	distanceWeight := pathFlagset.Float64("distance-weight", 0.2, "distance weight")
 	roadTypeWeight := pathFlagset.Float64("road-type-weight", 0.2, "road type weight")
@@ -32,7 +32,7 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 		return err
 	}
 
-	departureTime, err := time.Parse(time.DateTime, *departureTimeStr)
+	departureTime, err := time.Parse(time.RFC3339, *departureTimeStr)
 	if err != nil {
 		return err
 	}

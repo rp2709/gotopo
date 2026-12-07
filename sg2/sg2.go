@@ -38,8 +38,6 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 		return invalid, invalid
 	}
 
-	instant = instant.Add(time.Duration(-2) * time.Hour)
-
 	coords := point.Coords()
 	longitude := coords[0]
 	latitude := coords[1]

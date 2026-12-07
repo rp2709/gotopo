@@ -2,8 +2,8 @@ DROP TABLE IF EXISTS paths CASCADE;
 CREATE TABLE paths
 (
     pid           SERIAL PRIMARY KEY,
-    creation_time TIMESTAMP WITHOUT TIME ZONE DEFAULT now(), -- coverage is only switzerland, in a single timezone
-    departure_time TIMESTAMP WITHOUT TIME ZONE
+    creation_time TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    departure_time TIMESTAMP WITH TIME ZONE
 );
 
 DROP TABLE IF EXISTS paths_edges CASCADE;

@@ -74,3 +74,23 @@ func Comparison(s1 Stats, s2 Stats) {
 	fmt.Printf("Relative difference of sun exposure: %f\n", (s2.SunExposure.Seconds()-s1.SunExposure.Seconds())/s1.SunExposure.Seconds()*100)
 	fmt.Printf("Relative difference of duration: %f\n", (s2.Duration.Seconds()-s1.Duration.Seconds())/s1.Duration.Seconds()*100)
 }
+
+// evaluate approximation (packingMethod, points, timeStep, dem,dsm) {[relativeSunTimeDifferences]}
+
+// evaluateSinglePoint (packingMethod, point, timeStep, dem,dsm) {relativeSunTimeDifference}
+// construct viewshed
+// simulate a whole year with timestep precision
+// if sun is below horizon (altitude angle < 0) skip it.
+// else compute direction vector associated with sun position, call obstructed method directly
+// and add up timeStep if in the sun. add up a portion of the time step equivalent to the interpolate method result
+// return the relative difference in time spent in the sun during this simulated year : (approximateTimeInSun - realTimeInSun) / realTimeInSun
+
+// evaluate benefits (packingMethod, [(start,end)], departureTime){[(relativeDistanceDifference,relativeSuntimeDifference)]}
+
+// evaluate benefits from to (packingMethod, (start,end), departureTime)
+
+// generate start-end points ( minDistance, maxDistance )
+// sql query to fetch a random vertex -> start
+// sql query to fetch a random vertex within maxDistance of start and ouside of minDistance of start -> end
+
+//
