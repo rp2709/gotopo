@@ -125,7 +125,7 @@ func doCreate(db gotopo.DatabaseConfig, args []string) error {
 	}
 
 	slog.Info("shortest path found", "length", len(path))
-	pathId, err := queries.AddPath(ctx, pgtype.Timestamp{
+	pathId, err := queries.AddPath(ctx, pgtype.Timestamptz{
 		Time:             departureTime,
 		InfinityModifier: 0,
 		Valid:            true,

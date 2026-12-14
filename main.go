@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/rp2709/gotopo/evaluation"
 	"github.com/rp2709/gotopo/gotopo"
 	"github.com/rp2709/gotopo/graph"
 	"github.com/rp2709/gotopo/graph_construction"
@@ -20,6 +21,7 @@ const (
 	commandSampleEdges
 	viewsheds
 	path
+	evaluate
 )
 
 var commandFromName = map[string]command{
@@ -27,6 +29,7 @@ var commandFromName = map[string]command{
 	"sample-edges":    commandSampleEdges,
 	"viewsheds":       viewsheds,
 	"path":            path,
+	"evaluate":        evaluate,
 }
 
 var commandToName = map[command]string{
@@ -34,6 +37,7 @@ var commandToName = map[command]string{
 	commandSampleEdges:    "sample-edges",
 	viewsheds:             "viewsheds",
 	path:                  "path",
+	evaluate:              "evaluate",
 }
 
 var commandDescription = map[command]string{
@@ -41,6 +45,7 @@ var commandDescription = map[command]string{
 	commandSampleEdges:    "Sample each edge of the graph at a fixed interval",
 	viewsheds:             "Perform actions related to viewsheds, see \"gotopo viewsheds --help\".",
 	path:                  "Actions related to paths in the cycling graph",
+	evaluate:              "Evaluate the sun exposure approximation, the pathfinding tradeoffs and more",
 }
 
 type commandFunction func(config gotopo.DatabaseConfig, args []string) error
@@ -50,6 +55,7 @@ var commandEntryPoint = map[command]commandFunction{
 	commandSampleEdges:    sample_edges.Run,
 	viewsheds:             viewsheds_generation.Run,
 	path:                  graph.Run,
+	evaluate:              evaluation.Run,
 }
 
 func main() {
