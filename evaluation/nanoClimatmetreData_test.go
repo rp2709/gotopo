@@ -2,6 +2,7 @@ package evaluation
 
 import (
 	"bytes"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -111,20 +112,23 @@ func TestClimatMeterData_ToGPX(t *testing.T) {
 	}
 
 	got := data.ToGPX()
-	if got.Version != "1.1" {
-		t.Errorf("Version = %q, want 1.1", got.Version)
+	if len(got) != len(data) {
+		t.Fatalf("len(GPX) = %d, want %d traces", len(got), len(data))
 	}
-	if len(got.Trk) != 1 {
-		t.Fatalf("len(Trk) = %d, want 1", len(got.Trk))
+	if got[0].Version != "1.1" {
+		t.Errorf("Version = %q, want 1.1", got[0].Version)
 	}
-	if len(got.Trk[0].TrkSeg) != len(data) {
-		t.Fatalf("len(Trk[0].TrkSeg) = %d, want %d", len(got.Trk[0].TrkSeg), len(data))
+	if len(got[0].Trk) != 1 {
+		t.Fatalf("len(first GPX Trk) = %d, want 1", len(got[0].Trk))
 	}
-	if len(got.Trk[0].TrkSeg[0].TrkPt) != 2 {
-		t.Fatalf("len(first segment points) = %d, want 2", len(got.Trk[0].TrkSeg[0].TrkPt))
+	if len(got[0].Trk[0].TrkSeg) != 1 {
+		t.Fatalf("len(first GPX segments) = %d, want 1", len(got[0].Trk[0].TrkSeg))
+	}
+	if len(got[0].Trk[0].TrkSeg[0].TrkPt) != 2 {
+		t.Fatalf("len(first trace points) = %d, want 2", len(got[0].Trk[0].TrkSeg[0].TrkPt))
 	}
 
-	firstPoint := got.Trk[0].TrkSeg[0].TrkPt[0]
+	firstPoint := got[0].Trk[0].TrkSeg[0].TrkPt[0]
 	if firstPoint.Lat != 46.20895 || firstPoint.Lon != 6.13674 {
 		t.Errorf("first point coordinates = (%v, %v), want (46.20895, 6.13674)", firstPoint.Lat, firstPoint.Lon)
 	}
@@ -134,17 +138,17 @@ func TestClimatMeterData_ToGPX(t *testing.T) {
 	if !firstPoint.Time.Equal(firstTime) {
 		t.Errorf("first point time = %v, want %v", firstPoint.Time, firstTime)
 	}
-	secondPoint := got.Trk[0].TrkSeg[0].TrkPt[1]
+	secondPoint := got[0].Trk[0].TrkSeg[0].TrkPt[1]
 	if secondPoint.Lon != 6.13673 {
 		t.Errorf("second point longitude = %v, want 6.13673", secondPoint.Lon)
 	}
-	zeroPoint := got.Trk[0].TrkSeg[1].TrkPt[0]
+	zeroPoint := got[1].Trk[0].TrkSeg[0].TrkPt[0]
 	if zeroPoint.Lat != 0 || zeroPoint.Lon != 0 {
 		t.Errorf("zero point coordinates = (%v, %v), want (0, 0)", zeroPoint.Lat, zeroPoint.Lon)
 	}
 
 	var serialized bytes.Buffer
-	if err := got.WriteIndent(&serialized, "", "  "); err != nil {
+	if err := got[0].WriteIndent(&serialized, "", "  "); err != nil {
 		t.Fatalf("WriteIndent() error = %v", err)
 	}
 	roundTrip, err := gpx.Read(&serialized)
@@ -154,8 +158,8 @@ func TestClimatMeterData_ToGPX(t *testing.T) {
 	if len(roundTrip.Trk) != 1 {
 		t.Fatalf("round-trip track count = %d, want 1", len(roundTrip.Trk))
 	}
-	if len(roundTrip.Trk[0].TrkSeg) != 2 {
-		t.Fatalf("round-trip segment count = %d, want 2", len(roundTrip.Trk[0].TrkSeg))
+	if len(roundTrip.Trk[0].TrkSeg) != 1 {
+		t.Fatalf("round-trip segment count = %d, want 1", len(roundTrip.Trk[0].TrkSeg))
 	}
 	if len(roundTrip.Trk[0].TrkSeg[0].TrkPt) != 2 {
 		t.Fatalf("round-trip first segment point count = %d, want 2", len(roundTrip.Trk[0].TrkSeg[0].TrkPt))
@@ -163,10 +167,6 @@ func TestClimatMeterData_ToGPX(t *testing.T) {
 	gotFirstPoint := roundTrip.Trk[0].TrkSeg[0].TrkPt[0]
 	if gotFirstPoint.Lat != 46.20895 || gotFirstPoint.Lon != 6.13674 || gotFirstPoint.Ele != 483.3 {
 		t.Errorf("round-trip first point = (%v, %v, %v), want (46.20895, 6.13674, 483.3)", gotFirstPoint.Lat, gotFirstPoint.Lon, gotFirstPoint.Ele)
-	}
-	gotZeroPoint := roundTrip.Trk[0].TrkSeg[1].TrkPt[0]
-	if gotZeroPoint.Lat != 0 || gotZeroPoint.Lon != 0 {
-		t.Errorf("round-trip zero coordinates = (%v, %v), want (0, 0)", gotZeroPoint.Lat, gotZeroPoint.Lon)
 	}
 	if !gotFirstPoint.Time.Equal(firstTime) {
 		t.Errorf("round-trip first point time = %v, want %v", gotFirstPoint.Time, firstTime)
@@ -176,14 +176,55 @@ func TestClimatMeterData_ToGPX(t *testing.T) {
 func TestClimatMeterData_ToGPX_Empty(t *testing.T) {
 	for _, data := range []climatMeterData{{}, {nil}} {
 		got := data.ToGPX()
-		if len(got.Trk) != 1 {
-			t.Fatalf("len(Trk) = %d, want 1", len(got.Trk))
+		if len(got) != len(data) {
+			t.Fatalf("len(GPX) = %d, want %d", len(got), len(data))
 		}
-		if len(got.Trk[0].TrkSeg) != len(data) {
-			t.Fatalf("len(Trk[0].TrkSeg) = %d, want %d", len(got.Trk[0].TrkSeg), len(data))
+		if len(data) > 0 && len(got[0].Trk[0].TrkSeg[0].TrkPt) != 0 {
+			t.Errorf("len(empty trace points) = %d, want 0", len(got[0].Trk[0].TrkSeg[0].TrkPt))
 		}
-		if len(data) > 0 && len(got.Trk[0].TrkSeg[0].TrkPt) != 0 {
-			t.Errorf("len(empty trace points) = %d, want 0", len(got.Trk[0].TrkSeg[0].TrkPt))
-		}
+	}
+}
+
+func TestClimatMeterData_SetCrsToIsAtomicAndAcceptsEmptyData(t *testing.T) {
+	if err := (climatMeterData{}).SetCrsTo(2056); err != nil {
+		t.Errorf("SetCrsTo() on empty data error = %v, want nil", err)
+	}
+
+	first := geom.NewPoint(geom.XY).SetSRID(4326).MustSetCoords(geom.Coord{7.4386325, 46.9510828})
+	second := geom.NewPoint(geom.XY).SetSRID(3857).MustSetCoords(geom.Coord{828381, 593273})
+	firstBefore := append(geom.Coord(nil), first.Coords()...)
+	data := climatMeterData{{
+		{Location: first},
+		{Location: second},
+	}}
+
+	if err := data.SetCrsTo(2056); err == nil {
+		t.Fatal("SetCrsTo() error = nil, want an error for mixed source SRIDs")
+	}
+	if first.SRID() != 4326 || first.Coords()[0] != firstBefore[0] || first.Coords()[1] != firstBefore[1] {
+		t.Errorf("first point changed after failed dataset conversion: SRID=%d, coords=%v", first.SRID(), first.Coords())
+	}
+}
+
+func TestClimatMeterData_SetCrsToRoundTrip(t *testing.T) {
+	const (
+		longitude = 6.13674
+		latitude  = 46.20895
+	)
+	point := geom.NewPoint(geom.XY).SetSRID(4326).MustSetCoords(geom.Coord{longitude, latitude})
+	data := climatMeterData{{{Location: point}}}
+
+	if err := data.SetCrsTo(2056); err != nil {
+		t.Fatalf("SetCrsTo(2056) error = %v", err)
+	}
+	if point.SRID() != 2056 || point.X() < 2000000 || point.X() > 3000000 || point.Y() < 1000000 || point.Y() > 1400000 {
+		t.Fatalf("LV95 point = SRID %d, coords %v", point.SRID(), point.Coords())
+	}
+
+	if err := data.SetCrsTo(4326); err != nil {
+		t.Fatalf("SetCrsTo(4326) error = %v", err)
+	}
+	if point.SRID() != 4326 || math.Abs(point.X()-longitude) > 1e-7 || math.Abs(point.Y()-latitude) > 1e-7 {
+		t.Errorf("round-trip point = SRID %d, coords %v; want SRID 4326 and [%v %v]", point.SRID(), point.Coords(), longitude, latitude)
 	}
 }

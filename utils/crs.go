@@ -13,8 +13,15 @@ type Conversion struct {
 }
 
 func GetProj(srcEPSG, destEPSG int) (Conversion, error) {
-	pj, err := proj.NewCRSToCRS(fmt.Sprintf("EPSG:%i", srcEPSG), fmt.Sprintf("EPSG:%i", destEPSG), nil)
-	return Conversion{pj, srcEPSG, destEPSG}, err
+	pj, err := proj.NewCRSToCRS(fmt.Sprintf("EPSG:%d", srcEPSG), fmt.Sprintf("EPSG:%d", destEPSG), nil)
+	if err != nil {
+		return Conversion{}, err
+	}
+	pj, err = pj.NormalizeForVisualization()
+	if err != nil {
+		return Conversion{}, err
+	}
+	return Conversion{pj, srcEPSG, destEPSG}, nil
 }
 
 func GetWGS84ToLV95Proj() Conversion {
@@ -34,18 +41,35 @@ func GetLV95ToWGS84Proj() Conversion {
 }
 
 func (conversion Conversion) Convert(point *geom.Point) error {
+	if point == nil {
+		return fmt.Errorf("cannot convert a nil point")
+	}
+	if conversion.pj == nil {
+		return fmt.Errorf("conversion has no projection")
+	}
 	if point.SRID() != conversion.srcEPSG {
 		return fmt.Errorf("point has incorrect source EPSG code. Got %d, expected %d", point.SRID(), conversion.srcEPSG)
 	}
-	coord, err := conversion.pj.Forward(proj.NewCoord(point.X(), point.Y(), 0.0, 0.0))
+	if point.Empty() {
+		return fmt.Errorf("cannot convert an empty point")
+	}
+	if point.Stride() < 2 || len(point.FlatCoords()) != point.Stride() {
+		return fmt.Errorf("point has invalid coordinate layout %s with %d ordinates", point.Layout(), len(point.FlatCoords()))
+	}
+
+	coords := point.Coords()
+	coord, err := conversion.pj.Forward(proj.NewCoord(coords[0], coords[1], 0.0, 0.0))
 	if err != nil {
 		return err
 	}
-	point.SetSRID(conversion.destEPSG)
-	geomCoords := geom.Coord{coord.X(), coord.Y()}
-	_, err = point.SetCoords(geomCoords)
+	geomCoords := append(geom.Coord(nil), coords...)
+	geomCoords[0], geomCoords[1] = coord.X(), coord.Y()
+	convertedPoint := point.Clone()
+	_, err = convertedPoint.SetCoords(geomCoords)
 	if err != nil {
 		return err
 	}
+	convertedPoint.SetSRID(conversion.destEPSG)
+	*point = *convertedPoint
 	return nil
 }

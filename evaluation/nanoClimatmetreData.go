@@ -80,20 +80,47 @@ type climatMeterDataPoint struct {
 }
 
 func (data climatMeterData) SetCrsTo(epsg int) error {
-	// we assume srid is uniform accross a dataset
-	srcEpsg := data[0][0].Location.SRID()
+	var srcEpsg int
+	hasPoint := false
+	for _, trace := range data {
+		for _, dataPoint := range trace {
+			if dataPoint.Location == nil {
+				return fmt.Errorf("cannot convert a dataset point with a nil location")
+			}
+			if !hasPoint {
+				srcEpsg = dataPoint.Location.SRID()
+				hasPoint = true
+			}
+		}
+	}
+	if !hasPoint {
+		return nil
+	}
 
 	conversion, err := utils.GetProj(srcEpsg, epsg)
 	if err != nil {
 		return err
 	}
 
-	transformation := func(dataPoint *climatMeterDataPoint) error {
-		e := conversion.Convert(dataPoint.Location)
-		return e
+	converted := make(map[*geom.Point]*geom.Point)
+	for _, trace := range data {
+		for _, dataPoint := range trace {
+			point := dataPoint.Location
+			if _, ok := converted[point]; ok {
+				continue
+			}
+			convertedPoint := point.Clone()
+			if err := conversion.Convert(convertedPoint); err != nil {
+				return err
+			}
+			converted[point] = convertedPoint
+		}
 	}
 
-	return data.TransformDataPoints(transformation)
+	for point, convertedPoint := range converted {
+		*point = *convertedPoint
+	}
+	return nil
 }
 
 func (data climatMeterData) SetTimeZone(location time.Location) error {

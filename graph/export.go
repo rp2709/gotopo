@@ -10,9 +10,11 @@ import (
 )
 
 func (p existingPath) toGpx() gpx.GPX {
-	start := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(p.path[0].Shape.Coord(0))
+	startCoord := p.path[0].Shape.Coord(0)
+	start := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{startCoord.X(), startCoord.Y()})
 	endshp := p.path[len(p.path)-1].Shape
-	end := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(endshp.Coord(endshp.NumCoords() - 1))
+	endCoord := endshp.Coord(endshp.NumCoords() - 1)
+	end := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{endCoord.X(), endCoord.Y()})
 
 	conv := utils.GetLV95ToWGS84Proj()
 	err := conv.Convert(start)
@@ -23,8 +25,8 @@ func (p existingPath) toGpx() gpx.GPX {
 	if err != nil {
 		panic(err)
 	}
-	slat, slon := start.X(), start.Y()
-	elat, elon := end.X(), end.Y()
+	slat, slon := start.Y(), start.X()
+	elat, elon := end.Y(), end.X()
 
 	trace := gpx.GPX{
 		Version: "1.0",
@@ -73,12 +75,12 @@ func (p existingPath) toGpx() gpx.GPX {
 		}
 		trackPoints := make([]*gpx.WptType, 0, e.Shape.NumCoords())
 		for i, point := range coords {
-			pt := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(point)
+			pt := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(geom.Coord{point.X(), point.Y()})
 			err = conv.Convert(pt)
 			if err != nil {
 				panic(err)
 			}
-			plat, plon := pt.X(), pt.Y()
+			plat, plon := pt.Y(), pt.X()
 			pointTime := startTime
 			if totalDistance > 0 {
 				pointTime = startTime.Add(time.Duration(float64(duration) * distances[i] / totalDistance))

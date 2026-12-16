@@ -38,15 +38,26 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 		return invalid, invalid
 	}
 
-	coords := point.Coords()
+	geographicPoint := point.Clone()
+	switch geographicPoint.SRID() {
+	case 4326:
+	case 2056:
+		conversion, err := utils.GetProj(2056, 4326)
+		if err != nil || conversion.Convert(geographicPoint) != nil {
+			return invalid, invalid
+		}
+	default:
+		return invalid, invalid
+	}
+	coords := geographicPoint.Coords()
+	if len(coords) < 2 {
+		return invalid, invalid
+	}
 	longitude := coords[0]
 	latitude := coords[1]
 	height := 0.0
-	if len(coords) > 2 {
-		height = coords[2]
-	}
-	if err := utils.GetLV95ToWGS84Proj().Convert(&point); err != nil {
-		panic(err)
+	if zIndex := geographicPoint.Layout().ZIndex(); zIndex >= 0 {
+		height = coords[zIndex]
 	}
 
 	if !finite(longitude) || !finite(latitude) || !finite(height) ||
