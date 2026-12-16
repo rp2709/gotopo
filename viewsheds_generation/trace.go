@@ -7,10 +7,7 @@ import (
 	"github.com/twpayne/go-geom"
 )
 
-func obstructed(dsm *vrt_reader.RasterDataset, dem *vrt_reader.RasterDataset, source geom.Point, direction vector3, maxDistance float64, maxAltitude float64, nextDistance func(float64) float64) bool {
-	// take sample point altitude from terrain, not surface, since in a dense forest, the surface model would give the altitude of the canopy, not the ground
-	sourceAltitude := float64(dem.ValueAt(source.X(), source.Y()))
-
+func Obstructed(dsm *vrt_reader.RasterDataset, sourceAltitude float64, source geom.Point, direction Vector3, maxDistance float64, maxAltitude float64, nextDistance func(float64) float64) bool {
 	horizontalDirectionLength := math.Sqrt(direction.x*direction.x + direction.y*direction.y)
 	if horizontalDirectionLength == 0 {
 		return false
@@ -31,9 +28,11 @@ func obstructed(dsm *vrt_reader.RasterDataset, dem *vrt_reader.RasterDataset, so
 }
 
 func viewshed(dsm *vrt_reader.RasterDataset, dem *vrt_reader.RasterDataset, point geom.Point, maxDistance float64, maxAltitude float64, method PackingMethod) sliceRepresentation {
+	// take sample point altitude from terrain, not surface, since in a dense forest, the surface model would give the altitude of the canopy, not the ground
+	sourceAltitude := float64(dem.ValueAt(point.X(), point.Y()))
 	v := make(sliceRepresentation, len(method.Directions()))
 	for i, d := range method.Directions() {
-		v[i] = obstructed(dsm, dem, point, d, maxDistance, maxAltitude, nextDistance)
+		v[i] = Obstructed(dsm, sourceAltitude, point, d, maxDistance, maxAltitude, nextDistance)
 	}
 	return v
 }

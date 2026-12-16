@@ -13,14 +13,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type vector3 struct {
+type Vector3 struct {
 	x, y, z float64
 }
 
-// sphericalToVector3 converts spherical angles into a Cartesian vector.
+// SphericalToVector3 converts spherical angles into a Cartesian vector.
 // Both angles are measured in radians.
-func sphericalToVector3(azimuth, zenithAngle float64) vector3 {
-	return vector3{
+func SphericalToVector3(azimuth, zenithAngle float64) Vector3 {
+	return Vector3{
 		x: math.Sin(zenithAngle) * math.Cos(azimuth),
 		y: math.Sin(zenithAngle) * math.Sin(azimuth),
 		z: math.Cos(zenithAngle),
@@ -28,7 +28,7 @@ func sphericalToVector3(azimuth, zenithAngle float64) vector3 {
 }
 
 // writeDirections prints list of coma separated triples.
-func writeDirections(w io.Writer, directions []vector3) error {
+func writeDirections(w io.Writer, directions []Vector3) error {
 	writer := bufio.NewWriter(w)
 	print('[')
 	for _, v := range directions {
@@ -162,13 +162,13 @@ func maskObstruction(bits pgtype.Bits, method PackingMethod, azimuth, zenith flo
 
 // drawSun projects the sun onto the hemisphere and paints a yellow marker.
 // The zenith coordinate is measured above the horizon, as in the packing
-// method, so the zenith angle passed to sphericalToVector3 is complementary.
+// method, so the zenith angle passed to SphericalToVector3 is complementary.
 func drawSun(img *image.RGBA, center, radius, azimuth, zenith float64, size int) {
 	if zenith < 0 {
 		return // Sun below the horizon.
 	}
 
-	direction := sphericalToVector3(azimuth, math.Pi/2-zenith)
+	direction := SphericalToVector3(azimuth, math.Pi/2-zenith)
 	sx := center + direction.x*radius
 	sy := center - direction.y*radius
 
