@@ -97,7 +97,7 @@ const getClosestPointOnAnyEdgeFrom = `-- name: GetClosestPointOnAnyEdgeFrom :one
 SELECT
     st_closestpoint(shape,$1::geometry)::geometry
 FROM edges
-ORDER BY edges <-> $1::geometry
+ORDER BY shape <-> $1::geometry
 LIMIT 1
 `
 

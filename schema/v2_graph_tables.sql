@@ -26,3 +26,6 @@ CREATE INDEX edges_start_vid_idx
 
 CREATE INDEX edges_end_vid_idx
     ON edges (end_vid);
+
+CREATE INDEX edges_shape
+    ON edges USING GIST(shape);

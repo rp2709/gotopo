@@ -121,5 +121,5 @@ REFRESH MATERIALIZED VIEW edge_agg;
 SELECT
     st_closestpoint(shape,sqlc.arg(point)::geometry)::geometry
 FROM edges
-ORDER BY edges <-> sqlc.arg(point)::geometry
+ORDER BY shape <-> sqlc.arg(point)::geometry
 LIMIT 1;
