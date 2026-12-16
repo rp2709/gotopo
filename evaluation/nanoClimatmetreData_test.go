@@ -1,8 +1,13 @@
 package evaluation
 
 import (
+	"bytes"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/twpayne/go-geom"
+	"github.com/twpayne/go-gpx"
 )
 
 func TestParseClimatMeterData_Sample(t *testing.T) {
@@ -78,5 +83,107 @@ func TestParseClimatMeterData_Errors(t *testing.T) {
 				t.Fatalf("error = %q, want it to contain %q", err.Error(), tt.want)
 			}
 		})
+	}
+}
+
+func TestClimatMeterData_ToGPX(t *testing.T) {
+	firstTime := time.Date(2026, 8, 18, 11, 20, 9, 0, time.FixedZone("CEST", 2*60*60))
+	secondTime := firstTime.Add(time.Second)
+	data := climatMeterData{
+		{
+			{
+				Location: geom.NewPointFlat(geom.XY, []float64{6.13674, 46.20895}),
+				Altitude: 483.3,
+				Time:     firstTime,
+			},
+			{
+				Location: geom.NewPointFlat(geom.XY, []float64{6.13673, 46.20895}),
+				Altitude: 483.7,
+				Time:     secondTime,
+			},
+		},
+		{
+			{
+				Location: geom.NewPointFlat(geom.XY, []float64{0, 0}),
+				Time:     secondTime,
+			},
+		},
+	}
+
+	got := data.ToGPX()
+	if got.Version != "1.1" {
+		t.Errorf("Version = %q, want 1.1", got.Version)
+	}
+	if len(got.Trk) != 1 {
+		t.Fatalf("len(Trk) = %d, want 1", len(got.Trk))
+	}
+	if len(got.Trk[0].TrkSeg) != len(data) {
+		t.Fatalf("len(Trk[0].TrkSeg) = %d, want %d", len(got.Trk[0].TrkSeg), len(data))
+	}
+	if len(got.Trk[0].TrkSeg[0].TrkPt) != 2 {
+		t.Fatalf("len(first segment points) = %d, want 2", len(got.Trk[0].TrkSeg[0].TrkPt))
+	}
+
+	firstPoint := got.Trk[0].TrkSeg[0].TrkPt[0]
+	if firstPoint.Lat != 46.20895 || firstPoint.Lon != 6.13674 {
+		t.Errorf("first point coordinates = (%v, %v), want (46.20895, 6.13674)", firstPoint.Lat, firstPoint.Lon)
+	}
+	if firstPoint.Ele != 483.3 {
+		t.Errorf("first point elevation = %v, want 483.3", firstPoint.Ele)
+	}
+	if !firstPoint.Time.Equal(firstTime) {
+		t.Errorf("first point time = %v, want %v", firstPoint.Time, firstTime)
+	}
+	secondPoint := got.Trk[0].TrkSeg[0].TrkPt[1]
+	if secondPoint.Lon != 6.13673 {
+		t.Errorf("second point longitude = %v, want 6.13673", secondPoint.Lon)
+	}
+	zeroPoint := got.Trk[0].TrkSeg[1].TrkPt[0]
+	if zeroPoint.Lat != 0 || zeroPoint.Lon != 0 {
+		t.Errorf("zero point coordinates = (%v, %v), want (0, 0)", zeroPoint.Lat, zeroPoint.Lon)
+	}
+
+	var serialized bytes.Buffer
+	if err := got.WriteIndent(&serialized, "", "  "); err != nil {
+		t.Fatalf("WriteIndent() error = %v", err)
+	}
+	roundTrip, err := gpx.Read(&serialized)
+	if err != nil {
+		t.Fatalf("gpx.Read() error = %v", err)
+	}
+	if len(roundTrip.Trk) != 1 {
+		t.Fatalf("round-trip track count = %d, want 1", len(roundTrip.Trk))
+	}
+	if len(roundTrip.Trk[0].TrkSeg) != 2 {
+		t.Fatalf("round-trip segment count = %d, want 2", len(roundTrip.Trk[0].TrkSeg))
+	}
+	if len(roundTrip.Trk[0].TrkSeg[0].TrkPt) != 2 {
+		t.Fatalf("round-trip first segment point count = %d, want 2", len(roundTrip.Trk[0].TrkSeg[0].TrkPt))
+	}
+	gotFirstPoint := roundTrip.Trk[0].TrkSeg[0].TrkPt[0]
+	if gotFirstPoint.Lat != 46.20895 || gotFirstPoint.Lon != 6.13674 || gotFirstPoint.Ele != 483.3 {
+		t.Errorf("round-trip first point = (%v, %v, %v), want (46.20895, 6.13674, 483.3)", gotFirstPoint.Lat, gotFirstPoint.Lon, gotFirstPoint.Ele)
+	}
+	gotZeroPoint := roundTrip.Trk[0].TrkSeg[1].TrkPt[0]
+	if gotZeroPoint.Lat != 0 || gotZeroPoint.Lon != 0 {
+		t.Errorf("round-trip zero coordinates = (%v, %v), want (0, 0)", gotZeroPoint.Lat, gotZeroPoint.Lon)
+	}
+	if !gotFirstPoint.Time.Equal(firstTime) {
+		t.Errorf("round-trip first point time = %v, want %v", gotFirstPoint.Time, firstTime)
+	}
+}
+
+func TestClimatMeterData_ToGPX_Empty(t *testing.T) {
+	for _, data := range []climatMeterData{{}, {nil}} {
+		got := data.ToGPX()
+		if len(got.Trk) != 1 {
+			t.Fatalf("len(Trk) = %d, want 1", len(got.Trk))
+		}
+		if len(got.Trk[0].TrkSeg) != len(data) {
+			t.Fatalf("len(Trk[0].TrkSeg) = %d, want %d", len(got.Trk[0].TrkSeg), len(data))
+		}
+		if len(data) > 0 && len(got.Trk[0].TrkSeg[0].TrkPt) != 0 {
+			t.Errorf("len(empty trace points) = %d, want 0", len(got.Trk[0].TrkSeg[0].TrkPt))
+		}
 	}
 }

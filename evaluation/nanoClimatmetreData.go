@@ -104,32 +104,58 @@ func (data climatMeterData) SetTimeZone(location time.Location) error {
 	return data.TransformDataPoints(transformation)
 }
 
-func (data climatMeterData) Bounds(margin float64) (minx, maxx, miny, maxy float64) {
+func (trace climatMeterTrace) Bounds(margin float64) (minx, maxx, miny, maxy float64) {
 	minx = math.Inf(1)
 	miny = math.Inf(1)
 	maxx = math.Inf(-1)
 	maxy = math.Inf(-1)
-	for _, trace := range data {
-		for _, point := range trace {
-			if point.Location.X() < minx {
-				minx = point.Location.X()
-			}
-			if point.Location.X() > maxx {
-				maxx = point.Location.X()
-			}
-			if point.Location.Y() < miny {
-				miny = point.Location.Y()
-			}
-			if point.Location.Y() > maxy {
-				maxy = point.Location.Y()
-			}
+	for _, point := range trace {
+		if point.Location.X() < minx {
+			minx = point.Location.X()
+		}
+		if point.Location.X() > maxx {
+			maxx = point.Location.X()
+		}
+		if point.Location.Y() < miny {
+			miny = point.Location.Y()
+		}
+		if point.Location.Y() > maxy {
+			maxy = point.Location.Y()
 		}
 	}
 	return minx - margin, maxx + margin, miny - margin, maxy + margin
 }
 
-func (data climatMeterData) ToGPX() gpx.GPX {
-	return gpx.GPX{}
+// ToGPX converts the data to one GPX 1.1 track per individual gps trace. Location coordinates must be WGS84 (EPSG:4326).
+func (data climatMeterData) ToGPX() []gpx.GPX {
+	var result []gpx.GPX
+
+	for _, trace := range data {
+		segment := &gpx.TrkSegType{
+			TrkPt: make([]*gpx.WptType, 0, len(trace)),
+		}
+		for _, dataPoint := range trace {
+			coords := dataPoint.Location.Coords()
+			segment.TrkPt = append(segment.TrkPt, &gpx.WptType{
+				Lat:  coords[1],
+				Lon:  coords[0],
+				Ele:  dataPoint.Altitude,
+				Time: dataPoint.Time,
+			})
+		}
+		track := &gpx.TrkType{
+			Name:   "NanoClimatmetre",
+			TrkSeg: []*gpx.TrkSegType{segment}, // only one segment because we have a continuous set of points
+		}
+
+		result = append(result, gpx.GPX{
+			Version: "1.1",
+			Creator: "gotopo utility",
+			Trk:     []*gpx.TrkType{track},
+		})
+	}
+
+	return result
 }
 
 func (data climatMeterData) TransformDataPoints(transformation func(*climatMeterDataPoint) error) error {
@@ -147,9 +173,9 @@ func (data climatMeterData) TransformDataPoints(transformation func(*climatMeter
 // sunExposureExperiment will compare the sun exposure estimated from sensors to the obstructed method that is used to
 // generate the viewsheds.
 func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset, maxDistance float64, maxAltitude float64, method viewsheds_generation.PackingMethod) ([][]float64, error) {
-	dsm.LoadArea(data.Bounds(maxDistance))
 	result := make([][]float64, 0, len(data))
 	for _, trace := range data {
+		dsm.LoadArea(trace.Bounds(maxDistance))
 		traceResult := make([]float64, 0, len(trace))
 		for _, point := range trace {
 

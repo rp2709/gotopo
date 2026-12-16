@@ -5,16 +5,26 @@ import (
 	"time"
 
 	"github.com/rp2709/gotopo/utils"
+	"github.com/twpayne/go-geom"
 	"github.com/twpayne/go-gpx"
 )
 
 func (p existingPath) toGpx() gpx.GPX {
-	start := p.path[0].Shape.Coord(0)
+	start := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(p.path[0].Shape.Coord(0))
 	endshp := p.path[len(p.path)-1].Shape
-	end := endshp.Coord(endshp.NumCoords() - 1)
+	end := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(endshp.Coord(endshp.NumCoords() - 1))
 
-	slat, slon := utils.ToWGS84(start.X(), start.Y())
-	elat, elon := utils.ToWGS84(end.X(), end.Y())
+	conv := utils.GetLV95ToWGS84Proj()
+	err := conv.Convert(start)
+	if err != nil {
+		panic(err)
+	}
+	err = conv.Convert(end)
+	if err != nil {
+		panic(err)
+	}
+	slat, slon := start.X(), start.Y()
+	elat, elon := end.X(), end.Y()
 
 	trace := gpx.GPX{
 		Version: "1.0",
@@ -63,7 +73,12 @@ func (p existingPath) toGpx() gpx.GPX {
 		}
 		trackPoints := make([]*gpx.WptType, 0, e.Shape.NumCoords())
 		for i, point := range coords {
-			plat, plon := utils.ToWGS84(point.X(), point.Y())
+			pt := geom.NewPoint(geom.XY).SetSRID(2056).MustSetCoords(point)
+			err = conv.Convert(pt)
+			if err != nil {
+				panic(err)
+			}
+			plat, plon := pt.X(), pt.Y()
 			pointTime := startTime
 			if totalDistance > 0 {
 				pointTime = startTime.Add(time.Duration(float64(duration) * distances[i] / totalDistance))
