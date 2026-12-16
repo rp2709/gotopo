@@ -199,7 +199,7 @@ func (data climatMeterData) TransformDataPoints(transformation func(*climatMeter
 
 // sunExposureExperiment will compare the sun exposure estimated from sensors to the obstructed method that is used to
 // generate the viewsheds.
-func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset, maxDistance float64, maxAltitude float64, method viewsheds_generation.PackingMethod) ([][]float64, error) {
+func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset, maxDistance float64, maxAltitude float64, method viewsheds_generation.PackingMethod, clustering luxClustering) ([][]float64, error) {
 	result := make([][]float64, 0, len(data))
 	for _, trace := range data {
 		dsm.LoadArea(trace.Bounds(maxDistance))
@@ -208,7 +208,7 @@ func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset,
 
 			direction := viewsheds_generation.SphericalToVector3(sg2.SunPosition(*point.Location, point.Time))
 			inTheSun := !viewsheds_generation.Obstructed(dsm, point.Altitude, *point.Location, direction, maxDistance, maxAltitude, func(x float64) float64 { return x + 2.0 })
-			sensorEstimate := point.estimateSunExposureFromSensors()
+			sensorEstimate := point.estimateSunExposureFromSensors(clustering)
 
 			var inTheSunFloat float64
 			if inTheSun {
@@ -225,8 +225,26 @@ func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset,
 }
 
 // Returns an estimation of how exposed to the sun the point is, 0.0 being completely in the shade and 1.0 completely in the sun
-func (point climatMeterDataPoint) estimateSunExposureFromSensors() float64 {
-	return math.NaN()
+func (point climatMeterDataPoint) estimateSunExposureFromSensors(clustering luxClustering) float64 {
+	if point.Time.IsZero() || point.LuminosityTop < 0 || math.IsNaN(point.LuminosityTop) || math.IsInf(point.LuminosityTop, 0) {
+		return math.NaN()
+	}
+	cluster, ok := clustering.groups[luxClusterKeyFor(point.Time)]
+	if !ok || !cluster.accepted {
+		return math.NaN()
+	}
+	centerGap := cluster.highCenter - cluster.lowCenter
+	if centerGap <= 0 || math.IsNaN(centerGap) || math.IsInf(centerGap, 0) {
+		return math.NaN()
+	}
+	score := (math.Log1p(point.LuminosityTop) - cluster.lowCenter) / centerGap
+	if score < 0 {
+		return 0
+	}
+	if score > 1 {
+		return 1
+	}
+	return score
 }
 
 type parseState int

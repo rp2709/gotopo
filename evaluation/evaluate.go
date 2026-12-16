@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 
 	"github.com/rp2709/gotopo/gotopo"
@@ -31,6 +32,9 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	if err != nil {
 		return err
 	}
+	slog.Info("Fitting top-lux clusters by date and half-hour")
+	luxClusters := fitLuxClusters(data)
+	luxClusters.logDiagnostics()
 
 	slog.Info("Export raw data as gpx")
 	traces := data.ToGPX()
@@ -65,8 +69,14 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 		return err
 	}
 
-	slog.Info("Export corrected trace")
+	slog.Info("Replacing altitude with sun exposure for visualisation")
+	if err := data.TransformDataPoints(func(point *climatMeterDataPoint) error {
+		return replaceAltitudeWithSunExposure(point, luxClusters)
+	}); err != nil {
+		return err
+	}
 
+	slog.Info("Export corrected trace")
 	traces = data.ToGPX()
 	for i, trace := range traces {
 		correctedGpx, err := os.Create(fmt.Sprintf("corrected.%d.gpx", i))
@@ -82,7 +92,7 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	}
 
 	slog.Info("Opening dsm")
-	dsm, err := vrt_reader.OpenDataset("../geodata/swissSurface3D/swisssurface3d.vrt", 0)
+	dsm, err := vrt_reader.OpenDataset("../geodata/swissSurface3D-2M/swisssurface3d.vrt", 0)
 	if err != nil {
 		return err
 	}
@@ -109,4 +119,14 @@ func snapToClosestEdge(ctx context.Context, queries *gotopo.Queries) func(point 
 		point.Location = onNetwork.(*geom.Point)
 		return nil
 	}
+}
+
+func replaceAltitudeWithSunExposure(point *climatMeterDataPoint, clustering luxClustering) error {
+	exposure := point.estimateSunExposureFromSensors(clustering)
+	if math.IsNaN(exposure) || math.IsInf(exposure, 0) {
+		point.Altitude = -1
+	} else {
+		point.Altitude = 10 * exposure
+	}
+	return nil
 }
