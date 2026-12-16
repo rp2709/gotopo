@@ -93,6 +93,21 @@ func (q *Queries) GetAllEdges(ctx context.Context) ([]GetAllEdgesRow, error) {
 	return items, nil
 }
 
+const getClosestPointOnAnyEdgeFrom = `-- name: GetClosestPointOnAnyEdgeFrom :one
+SELECT
+    st_closestpoint(shape,$1::geometry)::geometry
+FROM edges
+ORDER BY edges <-> $1::geometry
+LIMIT 1
+`
+
+func (q *Queries) GetClosestPointOnAnyEdgeFrom(ctx context.Context, point interface{}) (interface{}, error) {
+	row := q.db.QueryRow(ctx, getClosestPointOnAnyEdgeFrom, point)
+	var column_1 interface{}
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getClosestVertexWithin = `-- name: GetClosestVertexWithin :one
 SELECT vid
 FROM vertices

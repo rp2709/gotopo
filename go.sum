@@ -32,6 +32,10 @@ github.com/twpayne/go-geom v1.7.0 h1:zMHTHNlenoHAc2ZSiHFh7SMoG0Wdw8gF0orBnrBhfjE
 github.com/twpayne/go-geom v1.7.0/go.mod h1:y9Q2YcKKaC2PHXwtRvwEunOPx5Oa+U8aAxPmFvscROk=
 github.com/twpayne/go-gpx v1.5.0 h1:HvFSJ+0r0sbhOQ8mTvd0/n0FhcgjTFsKQGG6o7PV6G4=
 github.com/twpayne/go-gpx v1.5.0/go.mod h1:vjvu/125399qj6k+px2v2v8dm08DM4I4dFBJmHHt2TE=
+github.com/twpayne/go-proj v0.0.0-20170802161658-1b271f3ddb9d h1:A0RCyjDHijwCvALH5Ad1Y0k2iY0ffeMdBzRUHAs70nQ=
+github.com/twpayne/go-proj v0.0.0-20170802161658-1b271f3ddb9d/go.mod h1:KDBduE2X159qPtbfGjQCt/kgiFPFebY72BB5Wr+jSpQ=
+github.com/twpayne/go-proj/v11 v11.1.0 h1:lyRFjOandgLWXOsb94ejn55Su/NjxXGPcbAI8CxeeMQ=
+github.com/twpayne/go-proj/v11 v11.1.0/go.mod h1:2qEvCqcSQqaKRxHc8K6F5THAzS/SVknfWVPnTHFqE3M=
 github.com/twpayne/pgx-geom v1.0.0 h1:6G4KAY8eJctjXhvGck73S7HnKayly7ZyQcmG8TC1CDU=
 github.com/twpayne/pgx-geom v1.0.0/go.mod h1:d+aJjVsx0FSBzl9DnFfJyMd0IZs6GzGwpSir5vLtWXU=
 golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=

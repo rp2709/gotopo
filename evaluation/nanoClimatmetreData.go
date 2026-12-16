@@ -4,11 +4,17 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/rp2709/gotopo/sg2"
+	"github.com/rp2709/gotopo/utils"
+	"github.com/rp2709/gotopo/viewsheds_generation"
+	"github.com/rp2709/gotopo/vrt_reader"
 	"github.com/twpayne/go-geom"
+	"github.com/twpayne/go-gpx"
 )
 
 /*
@@ -71,6 +77,103 @@ type climatMeterDataPoint struct {
 	LuminosityBot     float64 // lux
 	DistanceLeft      float64 // m
 	DistanceRight     float64 // m
+}
+
+func (data climatMeterData) SetCrsTo(epsg int) error {
+	// we assume srid is uniform accross a dataset
+	srcEpsg := data[0][0].Location.SRID()
+
+	conversion, err := utils.GetProj(srcEpsg, epsg)
+	if err != nil {
+		return err
+	}
+
+	transformation := func(dataPoint *climatMeterDataPoint) error {
+		e := conversion.Convert(dataPoint.Location)
+		return e
+	}
+
+	return data.TransformDataPoints(transformation)
+}
+
+func (data climatMeterData) SetTimeZone(location time.Location) error {
+	transformation := func(dataPoint *climatMeterDataPoint) error {
+		dataPoint.Time = dataPoint.Time.In(&location)
+		return nil
+	}
+	return data.TransformDataPoints(transformation)
+}
+
+func (data climatMeterData) Bounds(margin float64) (minx, maxx, miny, maxy float64) {
+	minx = math.Inf(1)
+	miny = math.Inf(1)
+	maxx = math.Inf(-1)
+	maxy = math.Inf(-1)
+	for _, trace := range data {
+		for _, point := range trace {
+			if point.Location.X() < minx {
+				minx = point.Location.X()
+			}
+			if point.Location.X() > maxx {
+				maxx = point.Location.X()
+			}
+			if point.Location.Y() < miny {
+				miny = point.Location.Y()
+			}
+			if point.Location.Y() > maxy {
+				maxy = point.Location.Y()
+			}
+		}
+	}
+	return minx - margin, maxx + margin, miny - margin, maxy + margin
+}
+
+func (data climatMeterData) ToGPX() gpx.GPX {
+	return gpx.GPX{}
+}
+
+func (data climatMeterData) TransformDataPoints(transformation func(*climatMeterDataPoint) error) error {
+	for ti := range data {
+		for pi := range data[ti] {
+			err := transformation(&data[ti][pi])
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// sunExposureExperiment will compare the sun exposure estimated from sensors to the obstructed method that is used to
+// generate the viewsheds.
+func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset, maxDistance float64, maxAltitude float64, method viewsheds_generation.PackingMethod) ([][]float64, error) {
+	dsm.LoadArea(data.Bounds(maxDistance))
+	result := make([][]float64, 0, len(data))
+	for _, trace := range data {
+		traceResult := make([]float64, 0, len(trace))
+		for _, point := range trace {
+
+			direction := viewsheds_generation.SphericalToVector3(sg2.SunPosition(*point.Location, point.Time))
+			inTheSun := !viewsheds_generation.Obstructed(dsm, point.Altitude, *point.Location, direction, maxDistance, maxAltitude, func(x float64) float64 { return x + 2.0 })
+			sensorEstimate := point.estimateSunExposureFromSensors()
+
+			var inTheSunFloat float64
+			if inTheSun {
+				inTheSunFloat = 1.0
+			} else {
+				inTheSunFloat = 0.0
+			}
+			traceResult = append(traceResult, sensorEstimate-inTheSunFloat)
+
+		}
+		result = append(result, traceResult)
+	}
+	return result, nil
+}
+
+// Returns an estimation of how exposed to the sun the point is, 0.0 being completely in the shade and 1.0 completely in the sun
+func (point climatMeterDataPoint) estimateSunExposureFromSensors() float64 {
+	return math.NaN()
 }
 
 type parseState int
@@ -166,6 +269,10 @@ func parseClimatMeterData(reader io.Reader) (climatMeterData, error) {
 }
 
 func parseClimatMeterDataPoint(line string) (climatMeterDataPoint, error) {
+	tz, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		panic(err)
+	}
 	line = strings.TrimSpace(strings.TrimRight(line, "\r"))
 	columns := strings.Split(line, ";")
 	// The device may emit a trailing ';', producing a final empty column.
@@ -176,7 +283,7 @@ func parseClimatMeterDataPoint(line string) (climatMeterDataPoint, error) {
 		return climatMeterDataPoint{}, fmt.Errorf("expected %d columns, got %d", colCount, len(columns))
 	}
 
-	timestamp, err := time.Parse(time.DateTime, strings.TrimSpace(columns[colTime]))
+	timestamp, err := time.ParseInLocation(time.DateTime, strings.TrimSpace(columns[colTime]), tz)
 	if err != nil {
 		return climatMeterDataPoint{}, fmt.Errorf("parse time %q: %w", columns[colTime], err)
 	}

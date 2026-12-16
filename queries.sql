@@ -116,3 +116,10 @@ WHERE pid = sqlc.arg(path_id);
 
 -- name: RefreshEdgeAgg :exec
 REFRESH MATERIALIZED VIEW edge_agg;
+
+-- name: GetClosestPointOnAnyEdgeFrom :one
+SELECT
+    st_closestpoint(shape,sqlc.arg(point)::geometry)::geometry
+FROM edges
+ORDER BY edges <-> sqlc.arg(point)::geometry
+LIMIT 1;
