@@ -45,9 +45,10 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 	if len(coords) > 2 {
 		height = coords[2]
 	}
-	if point.SRID() == _SRIDLV95 {
-		latitude, longitude = utils.ToWGS84(longitude, latitude)
+	if err := utils.GetLV95ToWGS84Proj().Convert(&point); err != nil {
+		panic(err)
 	}
+
 	if !finite(longitude) || !finite(latitude) || !finite(height) ||
 		longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90 {
 		return invalid, invalid
@@ -55,11 +56,6 @@ func SunPosition(point geom.Point, instant time.Time) (azimuth, altitude float64
 
 	return sunPosition(latitude, longitude, height, instant)
 }
-
-const (
-	_SRIDLV95  = 2056
-	_SRIDWGS84 = 4326
-)
 
 func finite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)

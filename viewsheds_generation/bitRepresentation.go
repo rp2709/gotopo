@@ -12,7 +12,7 @@ type PackingMethod interface {
 	/*
 		Returns the direction vectors representing the direction in which we will compute obstruction
 	*/
-	Directions() []vector3
+	Directions() []Vector3
 	/*
 		Constructs a mask with only bit corresponding to the spherical coordinates
 		This is intended to be used once and then passed to postgresql, which handles Bits efficiently.

@@ -33,7 +33,7 @@ type EvenAnglePacking struct {
 	zenithOffset       float64
 	azimuthOffset      float64
 
-	directions []vector3
+	directions []Vector3
 }
 
 // NewEvenAnglePacking computes every derived value once, so the value is
@@ -54,18 +54,18 @@ func NewEvenAnglePacking(sizeBits int, minAngleFromZenith, minAngleFromHorizon f
 	evp.zenithOffset = minAngleFromHorizon + evp.zenithStep/2
 	evp.azimuthOffset = evp.azimuthStep / 2
 
-	evp.directions = make([]vector3, 0, sizeBits)
+	evp.directions = make([]Vector3, 0, sizeBits)
 	for zi := range evp.nbStepsZenith {
 		for ai := range evp.nbStepsAzimuth {
 			evp.directions = append(evp.directions,
-				sphericalToVector3(evp.azimuthAt(ai), math.Pi/2-evp.zenithAt(zi)))
+				SphericalToVector3(evp.azimuthAt(ai), math.Pi/2-evp.zenithAt(zi)))
 		}
 	}
 	return evp
 }
 
 // Directions returns the direction of each bit, in bit order.
-func (evp EvenAnglePacking) Directions() []vector3 {
+func (evp EvenAnglePacking) Directions() []Vector3 {
 	return evp.directions
 }
 

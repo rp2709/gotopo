@@ -1,29 +1,51 @@
 package utils
 
-// ToWGS84 converts a point from Swiss LV95 (EPSG:2056)
-// to WGS84 longitude/latitude (EPSG:4326).
-func ToWGS84(e, n float64) (lat, lon float64) {
-	// Convert to the auxiliary Swiss coordinate system.
-	y := (e - 2600000.0) / 1000000.0
-	x := (n - 1200000.0) / 1000000.0
+import (
+	"fmt"
 
-	// Longitude in units of 10,000 arc-seconds.
-	lon = 2.6779094 +
-		4.728982*y +
-		0.791484*y*x +
-		0.1306*y*x*x -
-		0.0436*y*y*y
+	"github.com/twpayne/go-geom"
+	"github.com/twpayne/go-proj/v11"
+)
 
-	// Latitude in units of 10,000 arc-seconds.
-	lat = 16.9023892 +
-		3.238272*x -
-		0.270978*y*y -
-		0.002528*x*x -
-		0.0447*y*y*x -
-		0.0140*x*x*x
+type Conversion struct {
+	pj                *proj.PJ
+	srcEPSG, destEPSG int
+}
 
-	// Convert to decimal degrees.
-	lon *= 100.0 / 36.0
-	lat *= 100.0 / 36.0
-	return lat, lon
+func GetProj(srcEPSG, destEPSG int) (Conversion, error) {
+	pj, err := proj.NewCRSToCRS(fmt.Sprintf("EPSG:%i", srcEPSG), fmt.Sprintf("EPSG:%i", destEPSG), nil)
+	return Conversion{pj, srcEPSG, destEPSG}, err
+}
+
+func GetWGS84ToLV95Proj() Conversion {
+	cv, err := GetProj(4326, 2056)
+	if err != nil {
+		panic(err)
+	}
+	return cv
+}
+
+func GetLV95ToWGS84Proj() Conversion {
+	cv, err := GetProj(2056, 4326)
+	if err != nil {
+		panic(err)
+	}
+	return cv
+}
+
+func (conversion Conversion) Convert(point *geom.Point) error {
+	if point.SRID() != conversion.srcEPSG {
+		return fmt.Errorf("point has incorrect source EPSG code. Got %d, expected %d", point.SRID(), conversion.srcEPSG)
+	}
+	coord, err := conversion.pj.Forward(proj.NewCoord(point.X(), point.Y(), 0.0, 0.0))
+	if err != nil {
+		return err
+	}
+	point.SetSRID(conversion.destEPSG)
+	geomCoords := geom.Coord{coord.X(), coord.Y()}
+	_, err = point.SetCoords(geomCoords)
+	if err != nil {
+		return err
+	}
+	return nil
 }
