@@ -28,7 +28,7 @@ type PackingMethod interface {
 
 type sliceRepresentation []bool
 
-func (sr sliceRepresentation) toBits() pgtype.Bits {
+func (sr sliceRepresentation) ToBits() pgtype.Bits {
 	bits := pgtype.Bits{}
 
 	bits.Len = int32(len(sr))

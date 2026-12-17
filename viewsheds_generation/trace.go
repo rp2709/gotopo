@@ -27,9 +27,8 @@ func Obstructed(dsm *vrt_reader.RasterDataset, sourceAltitude float64, source ge
 	return false
 }
 
-func viewshed(dsm *vrt_reader.RasterDataset, dem *vrt_reader.RasterDataset, point geom.Point, maxDistance float64, maxAltitude float64, method PackingMethod) sliceRepresentation {
+func Viewshed(dsm *vrt_reader.RasterDataset, sourceAltitude float64, point geom.Point, maxDistance float64, maxAltitude float64, method PackingMethod) sliceRepresentation {
 	// take sample point altitude from terrain, not surface, since in a dense forest, the surface model would give the altitude of the canopy, not the ground
-	sourceAltitude := float64(dem.ValueAt(point.X(), point.Y()))
 	v := make(sliceRepresentation, len(method.Directions()))
 	for i, d := range method.Directions() {
 		v[i] = Obstructed(dsm, sourceAltitude, point, d, maxDistance, maxAltitude, nextDistance)

@@ -60,7 +60,8 @@ func doVisualizeViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConf
 			point.Y(),
 			point.Y(),
 		)
-		vsb = viewshed(dsm, dem, point, viewshedConfig.MaxDistance, viewshedConfig.MaxAltitude, packingMethod).toBits()
+		sourceAltitude := float64(dem.ValueAt(point.X(), point.Y()))
+		vsb = Viewshed(dsm, sourceAltitude, point, viewshedConfig.MaxDistance, viewshedConfig.MaxAltitude, packingMethod).ToBits()
 	} else {
 		ctx := context.Background()
 		queries, conn, err := db.Connect(ctx)
@@ -174,8 +175,9 @@ func doGenerateViewsheds(db gotopo.DatabaseConfig, viewshedConfig viewshedsConfi
 
 		slog.Info("Calculating viewsheds", "samples", len(points))
 		for i := range points {
-			points[i].Viewshed = viewshed(dsm, dem, *points[i].Location,
-				viewshedConfig.MaxDistance, viewshedConfig.MaxAltitude, packingMethod).toBits()
+			sourceAltitude := float64(dem.ValueAt(points[i].Location.X(), points[i].Location.Y()))
+			points[i].Viewshed = Viewshed(dsm, sourceAltitude, *points[i].Location,
+				viewshedConfig.MaxDistance, viewshedConfig.MaxAltitude, packingMethod).ToBits()
 		}
 
 		slog.Info("Saving viewsheds", "samples", len(points))
