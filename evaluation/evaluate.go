@@ -12,6 +12,12 @@ import (
 	"github.com/twpayne/go-geom"
 )
 
+const (
+	sunExposureMaxDistance = 40000.0
+	sunExposureMaxAltitude = 4500.0
+	sunExposureReportPath  = "sun_exposure_report.html"
+)
+
 func Run(db gotopo.DatabaseConfig, _ []string) error {
 	ctx := context.Background()
 	queries, conn, err := db.Connect(ctx)
@@ -57,11 +63,33 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 		return err
 	}
 
+	slog.Info("Opening dsm")
+	dsm, err := vrt_reader.OpenDataset("../geodata/swissSurface3D-2M/swisssurface3d.vrt", 0)
+	if err != nil {
+		return err
+	}
+
+	slog.Info("Comparing sensor estimates at original GPS positions")
+	originalPositionErrors, err := data.sunExposureExperiment(dsm, sunExposureMaxDistance, sunExposureMaxAltitude, luxClusters)
+	if err != nil {
+		return err
+	}
+
 	slog.Info("Snapping to edges")
 	err = data.TransformDataPoints(snapToClosestEdge(ctx, queries))
 	if err != nil {
 		return err
 	}
+
+	slog.Info("Comparing sensor estimates at snapped positions")
+	snappedPositionErrors, err := data.sunExposureExperiment(dsm, sunExposureMaxDistance, sunExposureMaxAltitude, luxClusters)
+	if err != nil {
+		return err
+	}
+	if err := writeSunExposureReport(sunExposureReportPath, originalPositionErrors, snappedPositionErrors); err != nil {
+		return err
+	}
+	slog.Info("Wrote sun exposure report", "path", sunExposureReportPath)
 
 	slog.Info("Convert back to WGS84")
 	err = data.SetCrsTo(4326)
@@ -90,19 +118,6 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 		}
 		correctedGpx.Close()
 	}
-
-	slog.Info("Opening dsm")
-	dsm, err := vrt_reader.OpenDataset("../geodata/swissSurface3D-2M/swisssurface3d.vrt", 0)
-	if err != nil {
-		return err
-	}
-
-	_ = dsm
-
-	// sun exposure experiments:
-	// - sun exposure at exact point from trace -> []relative error (use dsm directly, with altitude provided)
-	// - sun exposure at points attached to edges -> []relative error (use dsm directly, with altitude provided)
-	// - comparison between viewshed approximations and direct use of dsm for random sample points
 
 	// path quality experiments:
 	// ...

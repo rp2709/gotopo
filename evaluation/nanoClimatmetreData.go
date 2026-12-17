@@ -199,29 +199,41 @@ func (data climatMeterData) TransformDataPoints(transformation func(*climatMeter
 
 // sunExposureExperiment will compare the sun exposure estimated from sensors to the obstructed method that is used to
 // generate the viewsheds.
-func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset, maxDistance float64, maxAltitude float64, method viewsheds_generation.PackingMethod, clustering luxClustering) ([][]float64, error) {
+func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset, maxDistance float64, maxAltitude float64, clustering luxClustering) ([][]float64, error) {
 	result := make([][]float64, 0, len(data))
 	for _, trace := range data {
 		dsm.LoadArea(trace.Bounds(maxDistance))
 		traceResult := make([]float64, 0, len(trace))
 		for _, point := range trace {
+			azimuth, altitude := sg2.SunPosition(*point.Location, point.Time)
+			rayAzimuth, zenithAngle, aboveHorizon, valid := sunRayAngles(azimuth, altitude)
+			if !valid {
+				traceResult = append(traceResult, math.NaN())
+				continue
+			}
 
-			direction := viewsheds_generation.SphericalToVector3(sg2.SunPosition(*point.Location, point.Time))
-			inTheSun := !viewsheds_generation.Obstructed(dsm, point.Altitude, *point.Location, direction, maxDistance, maxAltitude, func(x float64) float64 { return x + 2.0 })
+			inTheSun := false
+			if aboveHorizon {
+				direction := viewsheds_generation.SphericalToVector3(rayAzimuth, zenithAngle)
+				inTheSun = !viewsheds_generation.Obstructed(dsm, point.Altitude, *point.Location, direction, maxDistance, maxAltitude, func(x float64) float64 { return x + 2.0 })
+			}
 			sensorEstimate := point.estimateSunExposureFromSensors(clustering)
-
-			var inTheSunFloat float64
+			inTheSunFloat := 0.0
 			if inTheSun {
-				inTheSunFloat = 1.0
-			} else {
-				inTheSunFloat = 0.0
+				inTheSunFloat = 1
 			}
 			traceResult = append(traceResult, sensorEstimate-inTheSunFloat)
-
 		}
 		result = append(result, traceResult)
 	}
 	return result, nil
+}
+
+func sunRayAngles(azimuth, altitude float64) (rayAzimuth, zenithAngle float64, aboveHorizon, valid bool) {
+	if math.IsNaN(azimuth) || math.IsInf(azimuth, 0) || math.IsNaN(altitude) || math.IsInf(altitude, 0) {
+		return 0, 0, false, false
+	}
+	return math.Pi/2 - azimuth, math.Pi/2 - altitude, altitude > 0, true
 }
 
 // Returns an estimation of how exposed to the sun the point is, 0.0 being completely in the shade and 1.0 completely in the sun
