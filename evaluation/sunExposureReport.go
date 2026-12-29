@@ -21,30 +21,30 @@ type sunExposureErrorSummary struct {
 	excluded int
 }
 
-func summarizeSunExposureErrors(traces [][]float64) sunExposureErrorSummary {
-	values := make([]float64, 0)
-	total := 0
-	for _, trace := range traces {
+func summarizeSunExposureErrors(traces [][]float64) []sunExposureErrorSummary {
+	result := make([]sunExposureErrorSummary, len(traces))
+	for i, trace := range traces {
+		values := make([]float64, 0, len(trace))
+		summary := sunExposureErrorSummary{excluded: len(trace)}
 		for _, value := range trace {
-			total++
-			if !math.IsNaN(value) && !math.IsInf(value, 0) {
-				values = append(values, value)
+			if math.IsNaN(value) || math.IsInf(value, 0) {
+				continue
 			}
+			values = append(values, value)
+			summary.excluded--
 		}
+		summary.matched = len(values)
+		if summary.matched > 0 {
+			sort.Float64s(values)
+			summary.min = values[0]
+			summary.firstQ = quantile(values, 0.25)
+			summary.median = quantile(values, 0.5)
+			summary.thirdQ = quantile(values, 0.75)
+			summary.max = values[len(values)-1]
+		}
+		result[i] = summary
 	}
-
-	summary := sunExposureErrorSummary{matched: len(values), excluded: total - len(values)}
-	if len(values) == 0 {
-		return summary
-	}
-
-	sort.Float64s(values)
-	summary.min = values[0]
-	summary.firstQ = quantile(values, 0.25)
-	summary.median = quantile(values, 0.5)
-	summary.thirdQ = quantile(values, 0.75)
-	summary.max = values[len(values)-1]
-	return summary
+	return result
 }
 
 func quantile(sortedValues []float64, probability float64) float64 {
@@ -76,26 +76,37 @@ func writeSunExposureReport(path string, originalPositionErrors, snappedPosition
 }
 
 func sunExposureErrorChart(title string, errors [][]float64) *charts.BoxPlot {
-	summary := summarizeSunExposureErrors(errors)
+	summaries := summarizeSunExposureErrors(errors)
 	chart := charts.NewBoxPlot()
+	categories := make([]string, len(summaries))
+	data := make([]opts.BoxPlotData, len(summaries))
+	finiteCount := 0
+	excludedCount := 0
+	for i, summary := range summaries {
+		categories[i] = fmt.Sprintf("Trace %d", i+1)
+		finiteCount += summary.matched
+		excludedCount += summary.excluded
+		if summary.matched > 0 {
+			data[i] = opts.BoxPlotData{Name: categories[i], Value: []float64{
+				summary.min,
+				summary.firstQ,
+				summary.median,
+				summary.thirdQ,
+				summary.max,
+			}}
+		} else {
+			data[i] = opts.BoxPlotData{Name: categories[i]}
+		}
+	}
 	chart.SetGlobalOptions(
 		charts.WithTitleOpts(opts.Title{
 			Title:    title,
-			Subtitle: fmt.Sprintf("Sensor − DSM binary exposure; finite pairs: %d; excluded: %d; DSM no-data is not flagged", summary.matched, summary.excluded),
+			Subtitle: fmt.Sprintf("Sensor − DSM binary exposure; finite points: %d; excluded: %d;", finiteCount, excludedCount),
 		}),
 		charts.WithYAxisOpts(opts.YAxis{Name: "Exposure error", Min: -1, Max: 1}),
 		charts.WithLegendOpts(opts.Legend{Show: opts.Bool(false)}),
 	)
-	chart.SetXAxis([]string{"Sensor − DSM"})
-	if summary.matched == 0 {
-		return chart
-	}
-	chart.AddSeries("Error", []opts.BoxPlotData{{Value: []float64{
-		summary.min,
-		summary.firstQ,
-		summary.median,
-		summary.thirdQ,
-		summary.max,
-	}}})
+	chart.SetXAxis(categories)
+	chart.AddSeries("Sensor − DSM", data)
 	return chart
 }

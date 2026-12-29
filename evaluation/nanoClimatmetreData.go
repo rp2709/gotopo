@@ -212,17 +212,13 @@ func (data climatMeterData) sunExposureExperiment(dsm *vrt_reader.RasterDataset,
 				continue
 			}
 
-			inTheSun := false
+			inTheSun := 0.0
 			if aboveHorizon {
-				direction := viewsheds_generation.SphericalToVector3(rayAzimuth, zenithAngle)
-				inTheSun = !viewsheds_generation.Obstructed(dsm, point.Altitude, *point.Location, direction, maxDistance, maxAltitude, func(x float64) float64 { return x + 2.0 })
+				inTheSun = viewsheds_generation.DefaultEvenPackingMethod.Interpolate(viewsheds_generation.Viewshed(dsm, point.Altitude, *point.Location, maxDistance, maxAltitude, viewsheds_generation.DefaultEvenPackingMethod).ToBits(),
+					rayAzimuth, zenithAngle)
 			}
 			sensorEstimate := point.estimateSunExposureFromSensors(clustering)
-			inTheSunFloat := 0.0
-			if inTheSun {
-				inTheSunFloat = 1
-			}
-			traceResult = append(traceResult, sensorEstimate-inTheSunFloat)
+			traceResult = append(traceResult, math.Abs(sensorEstimate-inTheSun))
 		}
 		result = append(result, traceResult)
 	}

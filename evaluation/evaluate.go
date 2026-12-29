@@ -75,8 +75,15 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 		return err
 	}
 
+	slog.Info("Opening dem")
+	dem, err := vrt_reader.OpenDataset("../geodata/swissAlti3D-2M/swissalti3d.vrt", 0)
+	if err != nil {
+		panic(err)
+	}
+	dem.LoadArea(data[1].Bounds(20000))
+
 	slog.Info("Snapping to edges")
-	err = data.TransformDataPoints(snapToClosestEdge(ctx, queries))
+	err = data.TransformDataPoints(snapToClosestEdge(ctx, queries, dem))
 	if err != nil {
 		return err
 	}
@@ -96,13 +103,13 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	if err != nil {
 		return err
 	}
-
-	slog.Info("Replacing altitude with sun exposure for visualisation")
-	if err := data.TransformDataPoints(func(point *climatMeterDataPoint) error {
-		return replaceAltitudeWithSunExposure(point, luxClusters)
-	}); err != nil {
-		return err
-	}
+	/*
+		slog.Info("Replacing altitude with sun exposure for visualisation")
+		if err := data.TransformDataPoints(func(point *climatMeterDataPoint) error {
+			return replaceAltitudeWithSunExposure(point, luxClusters)
+		}); err != nil {
+			return err
+		}*/
 
 	slog.Info("Export corrected trace")
 	traces = data.ToGPX()
@@ -125,13 +132,14 @@ func Run(db gotopo.DatabaseConfig, _ []string) error {
 	return nil
 }
 
-func snapToClosestEdge(ctx context.Context, queries *gotopo.Queries) func(point *climatMeterDataPoint) error {
+func snapToClosestEdge(ctx context.Context, queries *gotopo.Queries, dem *vrt_reader.RasterDataset) func(point *climatMeterDataPoint) error {
 	return func(point *climatMeterDataPoint) error {
 		onNetwork, err := queries.GetClosestPointOnAnyEdgeFrom(ctx, point.Location)
 		if err != nil {
 			return err
 		}
 		point.Location = onNetwork.(*geom.Point)
+		point.Altitude = float64(dem.ValueAt(point.Location.X(), point.Location.Y()))
 		return nil
 	}
 }
